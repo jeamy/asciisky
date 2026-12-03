@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import psycopg
+from psycopg.pq import TransactionStatus
 from psycopg.rows import dict_row
 
 try:
@@ -64,9 +65,34 @@ def database_identity() -> str:
 # Thread-local storage for database connections
 _thread_local = threading.local()
 
+def _connection_usable(conn) -> bool:
+    """Whether a cached connection can still be used.
+
+    A connection the server dropped while it sat idle (PostgreSQL restarted,
+    terminated by an administrator) is neither ``closed`` nor ``broken`` until
+    the next statement fails on it.  An idle connection is therefore probed
+    with one round trip; one inside a transaction is left alone, its caller
+    owns the transaction.
+    """
+    if conn is None or conn.closed or conn.broken:
+        return False
+    if conn.info.transaction_status != TransactionStatus.IDLE:
+        return True
+    try:
+        conn.execute("SELECT 1")
+        conn.rollback()
+        return True
+    except psycopg.Error:
+        try:
+            conn.close()
+        except Exception:
+            pass
+        return False
+
+
 def get_db_connection():
-    """Get thread-local PostgreSQL connection."""
-    if not hasattr(_thread_local, 'connection') or _thread_local.connection is None or _thread_local.connection.closed:
+    """Get thread-local PostgreSQL connection, reconnecting when it was lost."""
+    if not _connection_usable(getattr(_thread_local, 'connection', None)):
         _thread_local.connection = psycopg.connect(
             host=POSTGRES_HOST,
             port=POSTGRES_PORT,
@@ -545,15 +571,24 @@ def computation_lock(computation_key: str, wait_seconds: float = 5.0):
         yield conn
         conn.commit()
     except Exception:
-        conn.rollback()
+        # On a lost connection the rollback fails too; keep the original error.
+        _rollback_quietly(conn)
         raise
     finally:
-        try:
-            cursor = conn.cursor()
-            cursor.execute("SELECT pg_advisory_unlock(%s)", (lock_id,))
-            conn.commit()
-        except Exception:
-            conn.rollback()
+        if not conn.closed:
+            try:
+                cursor = conn.cursor()
+                cursor.execute("SELECT pg_advisory_unlock(%s)", (lock_id,))
+                conn.commit()
+            except Exception:
+                _rollback_quietly(conn)
+
+
+def _rollback_quietly(conn) -> None:
+    try:
+        conn.rollback()
+    except psycopg.Error:
+        pass
 
 # Advisory locks are explicitly released above and also disappear when a
 # thread-local connection is eventually closed.

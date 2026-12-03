@@ -118,3 +118,26 @@ def test_publisher_publishes_once_per_claim():
         publisher.close()
 
     assert len(published) == 1
+
+
+@pytest.mark.integration
+def test_thread_connection_survives_server_side_termination():
+    """A connection dropped by the server while idle (PostgreSQL restart) is
+    replaced instead of failing the next task (vuln-scan upgrade 2026-12-02)."""
+    import db_utils
+
+    try:
+        conn = db_utils.get_db_connection()
+    except psycopg.OperationalError:
+        pytest.skip("PostgreSQL integration service is not available")
+    pid = conn.info.backend_pid
+    with psycopg.connect(
+        host=POSTGRES_HOST, port=POSTGRES_PORT, dbname=POSTGRES_DB,
+        user=POSTGRES_USER, password=POSTGRES_PASSWORD, autocommit=True,
+    ) as admin:
+        admin.execute("SELECT pg_terminate_backend(%s)", (pid,))
+    time.sleep(0.2)
+
+    with db_utils.computation_lock(f"test_reconnect:{time.time()}") as fresh:
+        assert fresh.info.backend_pid != pid
+        assert fresh.execute("SELECT 1 AS one").fetchone()["one"] == 1
