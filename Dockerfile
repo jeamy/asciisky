@@ -70,7 +70,7 @@ WORKDIR /app
 #   libffi8 — some cffi-backed wheels
 #   libpq5  — only if a non-binary psycopg path is ever used; small
 # Explicitly NOT installed: docker.io, gcc, g++, make, cmake, python3-dev
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
         tzdata \
         libffi8 \
         libpq5 \
@@ -85,6 +85,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Python environment from builder
 COPY --from=builder /opt/venv /opt/venv
+# No pip at runtime: it vendors its own certifi, msgpack, urllib3 and setuptools, which go stale
+# (vuln-scan big 2026-12-10). scripts/hybrid-setup.sh restores it with ensurepip for its tests.
+RUN rm -rf /opt/venv/lib/python*/site-packages/pip /opt/venv/lib/python*/site-packages/pip-*.dist-info \
+        /opt/venv/bin/pip /opt/venv/bin/pip3* \
+        /usr/local/lib/python*/site-packages/pip /usr/local/lib/python*/site-packages/pip-*.dist-info \
+        /usr/local/bin/pip /usr/local/bin/pip3*
 
 # Application code (filtered by .dockerignore)
 COPY --chown=appuser:appuser . .

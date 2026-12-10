@@ -24,7 +24,7 @@ services:
 
   # ===== RabbitMQ Service =====
   rabbitmq:
-    image: rabbitmq:4.3.6-management
+    image: rabbitmq:4.3.7-management
     container_name: asciisky-rabbitmq
     ports:
       - "5672:5672"    # AMQP

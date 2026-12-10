@@ -235,8 +235,9 @@ EOF
     
     # Run tests
     print_info "Step 6: Running Hybrid Deduplication tests..."
-    # Test dependencies are not in the production image; install them into the running web container
-    if ! docker compose exec -T -u root web pip install -q -r requirements-dev.txt; then
+    # Test dependencies are not in the production image (neither is pip); install pip with ensurepip,
+    # then the test dependencies into the running web container
+    if ! docker compose exec -T -u root web sh -c 'python -m ensurepip -q >/dev/null && python -m pip install -q -r requirements-dev.txt'; then
         print_warning "Could not install requirements-dev.txt into web container"
     fi
     if docker compose exec -T web python test_hybrid_deduplication.py; then
