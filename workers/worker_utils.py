@@ -72,6 +72,10 @@ def wait_for_database(worker_id: str, check_both: bool = True) -> bool:
     return False
 
 
+class StaleDatasetError(RuntimeError):
+    """This host's source data is not the version the main host published."""
+
+
 def position_time_bucket(dt: datetime, bucket_hours: int = 1) -> str:
     """Return the canonical asteroid/comet position bucket."""
     from cache_utils import time_bucket_utc
@@ -226,6 +230,7 @@ class SharedSkyfieldResources:
             self.asteroid_df = None
             self.comet_df = None
             self._dataframe_mtimes = {}
+            self.dataset_versions = {}
             self._reload_dataframes(force=True)
 
             import psutil
@@ -241,7 +246,7 @@ class SharedSkyfieldResources:
         """Reload source data when the nightly updater atomically replaces it."""
         import pickle
 
-        from data_paths import DATA_DIR
+        from data_paths import DATA_DIR, dataset_version_path, read_dataset_version
         from db_utils import get_asteroid_dataframe, get_comet_dataframe
 
         sources = {
@@ -249,16 +254,21 @@ class SharedSkyfieldResources:
             "comet": (DATA_DIR / "comet_dataframe.pkl", get_comet_dataframe, "comet_df"),
         }
         for kind, (path, loader, attribute) in sources.items():
-            try:
-                mtime = path.stat().st_mtime_ns
-            except FileNotFoundError:
-                mtime = None
+            # Taken before loading: a file replaced meanwhile is read again on the next task.
+            mtime = []
+            for source in (path, dataset_version_path(kind, DATA_DIR)):
+                try:
+                    mtime.append(source.stat().st_mtime_ns)
+                except FileNotFoundError:
+                    mtime.append(None)
             if not force and self._dataframe_mtimes.get(kind) == mtime:
                 continue
             try:
+                version = read_dataset_version(kind, DATA_DIR)
                 payload = loader()
                 setattr(self, attribute, pickle.loads(payload) if payload else None)
                 self._dataframe_mtimes[kind] = mtime
+                self.dataset_versions[kind] = version
                 dataframe = getattr(self, attribute)
                 logger.info(
                     "Reloaded %s dataframe after source version change (%s rows)",
@@ -269,6 +279,17 @@ class SharedSkyfieldResources:
                 # Retain the last known-good in-memory dataframe on a partial
                 # or corrupt update; the next task will retry the reload.
                 logger.exception("Could not reload %s dataframe", kind)
+
+    def require_current_dataset(self, kind: str) -> None:
+        """Raise StaleDatasetError unless the loaded data is the published version."""
+        from db_utils import get_dataset_version
+
+        published = get_dataset_version(kind)
+        loaded = self.dataset_versions.get(kind)
+        if published is not None and loaded != published:
+            raise StaleDatasetError(
+                f"{kind} data {str(loaded)[:12]} is not the published version {published[:12]}"
+            )
 
     def get_resources(self):
         """Return shared resources and refresh dataframes after a file update."""

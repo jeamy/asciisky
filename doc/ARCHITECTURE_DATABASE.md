@@ -69,7 +69,9 @@ CREATE INDEX idx_cached_type ON cached_positions(object_type);
 ```
 
 **location_key:** Normalized location key derived from latitude, longitude,
-and elevation (see `cache_utils.location_key`).
+and elevation (see `cache_utils.location_key`). Asteroid and comet lookups
+fall back to the nearest computed location within `ASCII_SKY_LOCATION_RADIUS_KM`
+(5 km, same time zone; `db_utils.find_nearby_location_key`).
 
 **Contents:** Unfiltered computed positions (all cached objects up to about
 **mag 20.0**)
@@ -155,6 +157,9 @@ key is not refreshed automatically.
 - `db_utils.cleanup_cached_positions(retention_days, object_types)` prunes by `computed_at`.
 - SQL function `cleanup_old_positions(retention_days)` defaults to 60 days.
 - `db_utils.invalidate_cached_positions(object_types)` removes selected result types.
+- `db_utils.publish_dataset_version(kind, version)` (main host only) records the source data
+  version in `data_updates` (`status = 'version'`) and removes positions of older data in the
+  same transaction. Workers compute and store only with that version.
 
 **Celestial objects (Sun, Moon, planets):** NOT cached (direct computation
 via `/api/celestial` for each request)

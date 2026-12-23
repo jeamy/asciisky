@@ -7,9 +7,37 @@ Shared utilities for per-location and time-bucketed caching.
 from __future__ import annotations
 
 import math
+import os
 from datetime import datetime, timezone
 
 DEFAULT_BUCKET_HOURS = 6
+
+# Asteroid and comet buckets computed within this distance serve a location too.
+# 5 km shift a rise or set by at most about 0.05 degrees of sky (some 15 s in
+# mid latitudes), below what the sky view shows.
+LOCATION_RADIUS_KM = max(0.0, float(os.environ.get('ASCII_SKY_LOCATION_RADIUS_KM', '5')))
+
+
+def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance on a spherical Earth."""
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    a = (
+        math.sin((phi2 - phi1) / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    )
+    return 2 * 6371.0 * math.asin(min(1.0, math.sqrt(a)))
+
+
+def same_site(lat1: float, lon1: float, lat2: float, lon2: float) -> bool:
+    """Whether positions computed for one point may be shown at the other.
+
+    Rise and set times are stored as local times, so both points must also lie
+    in the same time zone.  The elevation is irrelevant at these distances.
+    """
+    if distance_km(lat1, lon1, lat2, lon2) > LOCATION_RADIUS_KM:
+        return False
+    from timezone_utils import get_timezone_name
+    return get_timezone_name(lat1, lon1) == get_timezone_name(lat2, lon2)
 
 
 def normalize_location(lat: float, lon: float, elevation: float,

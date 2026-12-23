@@ -53,6 +53,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# How long a worker leaves the queue to others while its source data is outdated.
+STALE_DATASET_PAUSE_SECONDS = 60
+
 
 @dataclass
 class WorkerMetrics:
@@ -184,6 +187,11 @@ class UnifiedWorker:
 
             return success
 
+        except worker_utils.StaleDatasetError:
+            # Not a failure: another worker, or this one after its update, takes the task.
+            with self._task_state_lock:
+                self._current_task = None
+            raise
         except Exception as e:
             logger.error(f"Task processing failed: {e}", exc_info=True)
             processing_time = time.time() - start_time
@@ -294,6 +302,7 @@ class UnifiedWorker:
                     # A bucket is shared by every user, so it always covers
                     # the faintest filter; the API narrows it per request.
                     _, _, _, asteroid_df, _ = self.shared_resources.get_resources()
+                    self.shared_resources.require_current_dataset('asteroid')
 
                     calculation_started = time.perf_counter()
                     asteroids_data = bright_asteroids.load_bright_asteroids(
@@ -308,11 +317,14 @@ class UnifiedWorker:
                     if asteroids_data is None:
                         logger.error("Asteroid computation failed for %s", computation_key)
                         return False
+                    # New data may have been published while this was computing.
+                    self.shared_resources.require_current_dataset('asteroid')
                     store_asteroid_positions(0, loc_key, tb, lat_norm, lon_norm, elev_norm, asteroids_data)
                     count = len(asteroids_data)
 
                 elif kind == 'comets':
                     _, _, _, _, comet_df = self.shared_resources.get_resources()
+                    self.shared_resources.require_current_dataset('comet')
 
                     calculation_started = time.perf_counter()
                     comets_data = comets.load_comets(
@@ -327,6 +339,7 @@ class UnifiedWorker:
                     if comets_data is None:
                         logger.error("Comet computation failed for %s", computation_key)
                         return False
+                    self.shared_resources.require_current_dataset('comet')
                     store_comet_positions(0, loc_key, tb, lat_norm, lon_norm, elev_norm, comets_data)
                     count = len(comets_data)
 
@@ -342,6 +355,8 @@ class UnifiedWorker:
 
                     count = len(result.get('points', []))
 
+        except worker_utils.StaleDatasetError:
+            raise
         except Exception as e:
             logger.error(f"Precompute task {computation_key} failed: {e}", exc_info=True)
             return False
@@ -452,6 +467,13 @@ class UnifiedWorker:
                 else:
                     self._safe_nack(ch, method.delivery_tag, requeue=True)
                     logger.warning("Task failed, requeued for retry")
+
+        except worker_utils.StaleDatasetError as e:
+            # Hand the task back and pause, so workers with current data get it
+            # and this one does not fetch it again at once.
+            logger.warning("%s; pausing %ss until the data updater has caught up", e, STALE_DATASET_PAUSE_SECONDS)
+            self._safe_nack(ch, method.delivery_tag, requeue=True)
+            self._wait_for_shutdown(STALE_DATASET_PAUSE_SECONDS)
 
         except Exception as e:
             # Same retry policy as a failed task: one redelivery, then the DLQ.

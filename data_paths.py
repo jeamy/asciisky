@@ -24,3 +24,15 @@ def ensure_data_dirs() -> None:
     """Create data directories if they do not already exist."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     DATA_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def dataset_version_path(kind: str, data_dir=None) -> Path:
+    """File holding the version of ``<kind>_dataframe.pkl`` (written by the nightly updater)."""
+    return Path(data_dir or DATA_DIR) / f"{kind}_dataset.version"
+
+
+def read_dataset_version(kind: str, data_dir=None) -> str | None:
+    try:
+        return dataset_version_path(kind, data_dir).read_text(encoding="ascii").strip() or None
+    except FileNotFoundError:
+        return None

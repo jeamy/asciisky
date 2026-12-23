@@ -434,6 +434,7 @@ With `ASCII_SKY_ENV=production` the processes refuse to start while `ASCII_SKY_S
 ### Precompute Configuration
 - `ASCII_SKY_PRECOMPUTE_HOURS` – Number of hours into the future that the precompute coordinator generates tasks for (default: 720 = 30 days)
 - `ASCII_SKY_PRECOMPUTE_LOCATIONS` – Optional JSON array of locations (`latitude`, `longitude`, `elevation`, `name`) used by the precompute coordinator in addition to the last global location, static `precompute_locations.json`, and all user locations from the database.
+- `ASCII_SKY_LOCATION_RADIUS_KM` – Asteroid and comet positions computed within this distance (and the same time zone) also serve a location; the coordinator precomputes only one location per such area (default: 5, `0` disables it)
 - `PRECOMPUTE_TASK_CLAIM_TTL` – Expiry for persistent duplicate-publication claims (default: 86400 seconds)
 
 ### Legacy Duplicate-Work Settings
@@ -445,7 +446,9 @@ With `ASCII_SKY_ENV=production` the processes refuse to start while `ASCII_SKY_S
 **Note:** The old separate worker variables (`ASTEROID_WORKERS`, `COMET_WORKERS`) have been replaced by `UNIFIED_WORKERS` for better resource efficiency.
 
 ### Data Update Configuration
-- `ASCII_SKY_UPDATE_HOUR` - Hour of day for automatic data updates (default: 4, meaning 4:00 AM)
+- `ASCII_SKY_UPDATE_HOUR` - Hour of day for automatic data updates (default: 2, meaning 2:00 AM; Compose sets 2 on the main host and 4 on worker hosts)
+- `ASCII_SKY_UPDATE_CHECK_SECONDS` - How often the updater looks for new source data (default: 1800; worker hosts: 300)
+- `ASCII_SKY_DATASET_AUTHORITY` - `true` on the main host (default), `false` on worker hosts. The main host publishes the version (SHA-256) of its asteroid and comet source data in `data_updates` and drops positions computed from an older one. A worker whose data is not the published version hands its task back until its updater has caught up, so all buckets come from the same data.
 
 ### Magnitude Limits Configuration
 - `ASCII_SKY_ASTEROID_MAX_ABSOLUTE_MAG` – Maximum absolute magnitude for asteroid prefiltering (Docker default: 14.0, code fallback: 12.0)

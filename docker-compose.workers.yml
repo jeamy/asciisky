@@ -37,6 +37,11 @@ services:
       - POSTGRES_DB=${POSTGRES_DB:-asciisky}
       - POSTGRES_USER=${POSTGRES_USER:-asciisky}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      # After the main host (2:00); a newly published version is fetched within minutes anyway.
+      - ASCII_SKY_UPDATE_HOUR=4
+      - ASCII_SKY_UPDATE_CHECK_SECONDS=300
+      # The main host decides which source data is valid; this host follows it.
+      - ASCII_SKY_DATASET_AUTHORITY=false
       - FTP_DISABLED=${FTP_DISABLED:-false}
       - FTP_SERVER=${FTP_SERVER:-}
       - FTP_PORT=${FTP_PORT:-21}

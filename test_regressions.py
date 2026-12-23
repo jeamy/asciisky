@@ -90,10 +90,19 @@ def test_unchanged_dataset_is_not_reprocessed(tmp_path, monkeypatch):
         {"rows": 1}, "asteroid_dataframe.pkl"
     ) is False
 
+    assert nightly_data_updater._data_refresh_reason() == "asteroid dataset has no recorded version"
+    published = {"asteroid": "a1", "comet": "c1"}
+    monkeypatch.setattr(db_utils, "get_dataset_version", published.get)
+    for kind, version in published.items():
+        (data_dir / f"{kind}_dataset.version").write_text(version)
     assert nightly_data_updater._data_refresh_reason() is None
+    published["comet"] = "c2"
+    assert nightly_data_updater._data_refresh_reason() == "comet data is not the published version"
     assert sorted(path.name for path in data_dir.iterdir() if path.is_file()) == [
         "asteroid_dataframe.pkl",
+        "asteroid_dataset.version",
         "comet_dataframe.pkl",
+        "comet_dataset.version",
     ]
 
 
@@ -116,7 +125,16 @@ def test_update_functions_mark_unchanged_dataframes_current(tmp_path, monkeypatc
     monkeypatch.setattr(nightly_data_updater, "download_file_from_ftp", lambda *_args: None)
     monkeypatch.setattr(comets, "load_comet_dataframe", lambda use_cache: comet_df)
 
+    published = []
+    monkeypatch.setattr(db_utils, "publish_dataset_version",
+                        lambda kind, version, force_invalidate: published.append((kind, version, force_invalidate)))
+    monkeypatch.setattr(nightly_data_updater, "DATASET_AUTHORITY", ftp_disabled)
+
     assert nightly_data_updater.update_comet_data() is True
+    version = (data_dir / "comet_dataset.version").read_text()
+    # Only the main host publishes; the version is that of the source content.
+    assert published == ([("comet", version, False)] if ftp_disabled else [])
+    assert version == nightly_data_updater._source_version(source)
     assert dataframe_file.stat().st_mtime > old_time
 
 

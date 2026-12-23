@@ -237,6 +237,31 @@ def store_asteroid_positions(
 def get_asteroid_positions(location_key: str, time_bucket: str) -> list[dict] | None:
     return _get_positions("asteroid", location_key, time_bucket)
 
+
+def find_nearby_location_key(object_type: str, lat: float, lon: float, time_bucket: str) -> str | None:
+    """Key of the nearest location with this bucket that counts as the same site."""
+    from cache_utils import distance_km, same_site
+
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT location_key, observer_lat, observer_lon FROM cached_positions
+            WHERE object_type = %s AND time_bucket = %s
+        """, (object_type, time_bucket))
+        rows = cursor.fetchall()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        if not conn.closed:
+            conn.commit()
+    rows.sort(key=lambda row: distance_km(lat, lon, row['observer_lat'], row['observer_lon']))
+    for row in rows:
+        if same_site(lat, lon, row['observer_lat'], row['observer_lon']):
+            return row['location_key']
+    return None
+
 # ===== Sunpath Functions =====
 
 def store_sunpath_year(location_key: str, year_bucket: str,
@@ -418,6 +443,49 @@ def invalidate_cached_positions(object_types: list[str]) -> int:
 
     logger.info("Invalidated %s cached_positions rows for %s", deleted_rows, object_types)
     return deleted_rows
+
+
+_DATASET_VERSION_QUERY = """
+    SELECT message FROM data_updates
+    WHERE update_type = %s AND status = 'version'
+    ORDER BY id DESC LIMIT 1
+"""
+
+
+def get_dataset_version(kind: str) -> str | None:
+    """Version of the source data the main host computes with (None: never published)."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(_DATASET_VERSION_QUERY, (kind,))
+        row = cursor.fetchone()
+        return row['message'] if row else None
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        if not conn.closed:
+            conn.commit()
+
+
+def publish_dataset_version(kind: str, version: str, force_invalidate: bool = False) -> int | None:
+    """Make ``version`` the one all workers must use.
+
+    In the same transaction the positions computed from the previous version
+    are deleted.  Returns the number of deleted rows, None if nothing changed.
+    """
+    with db_transaction() as conn:
+        cursor = conn.cursor()
+        cursor.execute(_DATASET_VERSION_QUERY, (kind,))
+        row = cursor.fetchone()
+        if row and row['message'] == version and not force_invalidate:
+            return None
+        cursor.execute("""
+            INSERT INTO data_updates (update_type, status, message, updated_at)
+            VALUES (%s, 'version', %s, NOW())
+        """, (kind, version))
+        cursor.execute("DELETE FROM cached_positions WHERE object_type = %s", (kind,))
+        return cursor.rowcount
 
 
 def claim_precompute_task(task_key: str, ttl_seconds: int = 86400) -> bool:

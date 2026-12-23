@@ -16,7 +16,14 @@ from datetime import datetime
 from ftplib import FTP, FTP_TLS
 from pathlib import Path
 
-from data_paths import COMET_ELEMENTS_PATH, DATA_DIR, MPCORB_PATH, ensure_data_dirs
+from data_paths import (
+    COMET_ELEMENTS_PATH,
+    DATA_DIR,
+    MPCORB_PATH,
+    dataset_version_path,
+    ensure_data_dirs,
+    read_dataset_version,
+)
 
 # Setup logging
 logging.basicConfig(
@@ -28,7 +35,10 @@ logger = logging.getLogger(__name__)
 
 # Configuration
 UPDATE_HOUR = int(os.environ.get('ASCII_SKY_UPDATE_HOUR', '2'))  # 2:00 AM default
-CHECK_INTERVAL_SECONDS = 60 * 30  # Check every 30 minutes
+CHECK_INTERVAL_SECONDS = max(30, int(os.environ.get('ASCII_SKY_UPDATE_CHECK_SECONDS', '1800')))
+# One host decides which source data is valid (publishes its version and drops
+# positions computed from older data); worker hosts follow it.
+DATASET_AUTHORITY = os.environ.get('ASCII_SKY_DATASET_AUTHORITY', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
 RETENTION_DAYS = int(os.environ.get('ASCII_SKY_RETENTION_DAYS', '60'))
 
 # Track last update date
@@ -141,6 +151,17 @@ def _data_refresh_reason():
             return f"{name} DataFrame is stale"
         if source_file.exists() and source_file.stat().st_mtime > dataframe_file.stat().st_mtime:
             return f"{source_file.name} is newer than {dataframe_file.name}"
+        version = read_dataset_version(name, DATA_DIR)
+        if version is None:
+            return f"{name} dataset has no recorded version"
+        try:
+            from db_utils import get_dataset_version
+            published = get_dataset_version(name)
+        except Exception as e:
+            logger.warning(f"Could not read the published {name} version: {e}")
+            continue
+        if published != version and (DATASET_AUTHORITY or published is not None):
+            return f"{name} data is not the published version"
 
     return None
 
@@ -183,18 +204,33 @@ def cleanup_old_cached_positions():
         return False
 
 
-def invalidate_object_cache(object_type: str):
-    """Invalidate cached asteroid/comet positions after orbital data refresh."""
-    try:
-        from db_utils import invalidate_cached_positions
+def _source_version(path: Path) -> str:
+    """SHA-256 of the source data itself (of the content for a .gz file)."""
+    if path.suffix == '.gz':
+        import gzip
+        opener = gzip.open
+    else:
+        opener = open
+    digest = hashlib.sha256()
+    with opener(path, 'rb') as f:
+        while chunk := f.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
 
-        deleted = invalidate_cached_positions([object_type])
-        logger.info(f"✓ Invalidated {deleted} cached {object_type} position rows")
-        return True
-    except Exception as e:
-        logger.error(f"✗ Error invalidating {object_type} cache: {e}")
-        logger.error(traceback.format_exc())
-        return False
+
+def _record_dataset_version(kind: str, version: str, changed: bool) -> None:
+    """Label the stored dataframe; the authority also publishes the version."""
+    target = dataset_version_path(kind, DATA_DIR)
+    temporary = target.with_name(f".{target.name}.tmp")
+    temporary.write_text(version, encoding='ascii')
+    temporary.replace(target)
+    if not DATASET_AUTHORITY:
+        return
+    from db_utils import publish_dataset_version
+
+    deleted = publish_dataset_version(kind, version, force_invalidate=changed)
+    if deleted is not None:
+        logger.info(f"✓ Published {kind} dataset {version[:12]}, invalidated {deleted} cached position rows")
 
 
 def _file_sha256(path: Path) -> bytes:
@@ -290,6 +326,7 @@ def update_asteroid_data():
                 return False
 
         # Load and parse
+        version = _source_version(mpcorb_file)
         with gzip.open(mpcorb_file, 'rb') as f:
             df = mpc.load_mpcorb_dataframe(f)
 
@@ -315,11 +352,12 @@ def update_asteroid_data():
 
         # Store only changed source data; unchanged nightly downloads must not
         # invalidate every computed bucket.
-        if _store_dataframe_if_changed(df, 'asteroid_dataframe.pkl'):
+        changed = _store_dataframe_if_changed(df, 'asteroid_dataframe.pkl')
+        if changed:
             logger.info("✓ Stored changed asteroid DataFrame")
-            invalidate_object_cache('asteroid')
         else:
             logger.info("✓ Asteroid dataset unchanged; keeping computed position cache")
+        _record_dataset_version('asteroid', version, changed)
 
         logger.info(f"✓ Asteroid dataset holds {len(df)} asteroids")
         return True
@@ -356,9 +394,15 @@ def update_comet_data():
                 logger.info("FTP disabled – comet file not found, comets.py will attempt download")
 
         # Load from file (comets.py handles direct MPC download when FTP is disabled)
+        version = _source_version(comet_file) if comet_file.exists() else None
         df = comets.load_comet_dataframe(use_cache=False)
+        if version is None and comet_file.exists():
+            version = _source_version(comet_file)  # downloaded just now
+        elif version is not None and version != _source_version(comet_file):
+            logger.error("✗ Comet file changed while it was read – retrying at the next check")
+            return False
 
-        if df is not None and not df.empty:
+        if version is not None and df is not None and not df.empty:
             logger.info(f"✓ Loaded {len(df)} comets from CometEls.txt")
 
             # Prepare perihelion epochs once during ingestion instead of in
@@ -372,11 +416,12 @@ def update_comet_data():
                     df.loc[valid, 'perihelion_day'],
                 )
 
-            if _store_dataframe_if_changed(df, 'comet_dataframe.pkl'):
+            changed = _store_dataframe_if_changed(df, 'comet_dataframe.pkl')
+            if changed:
                 logger.info("✓ Stored changed comet DataFrame")
-                invalidate_object_cache('comet')
             else:
                 logger.info("✓ Comet dataset unchanged; keeping computed position cache")
+            _record_dataset_version('comet', version, changed)
 
             logger.info(f"✓ Comet dataset holds {len(df)} comets")
             return True
@@ -425,7 +470,7 @@ def perform_nightly_update():
 
 
 def run_update_loop():
-    """Main loop: check every 30 minutes if update is needed"""
+    """Main loop: check regularly if an update is needed"""
     # Signal Handler für graceful shutdown
     signal.signal(signal.SIGTERM, _signal_handler)
     signal.signal(signal.SIGINT, _signal_handler)

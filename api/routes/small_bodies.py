@@ -8,6 +8,7 @@ frontend fills on its next refresh.  Buckets are computed up to the module's
 import asyncio
 import logging
 from dataclasses import dataclass
+from functools import partial
 from types import ModuleType
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
@@ -21,7 +22,7 @@ from api.helpers import (
     resolve_magnitude_filter,
     trigger_small_body_worker,
 )
-from db_utils import get_asteroid_positions, get_comet_positions
+from db_utils import find_nearby_location_key, get_asteroid_positions, get_comet_positions
 
 logger = logging.getLogger(__name__)
 
@@ -36,15 +37,18 @@ class SmallBodyKind:
     module: ModuleType     # bright_asteroids or comets
     bucket_hours: int
     loader: object         # DB loader for one bucket
+    nearby: object         # finds a computed location close by
 
 
 ASTEROIDS = SmallBodyKind(
     'asteroids', 'bright_asteroid_', 'asteroidMaxMagnitude', bright_asteroids,
     bright_asteroids.ASTEROID_CACHE_BUCKET_HOURS, get_asteroid_positions,
+    partial(find_nearby_location_key, 'asteroid'),
 )
 COMETS = SmallBodyKind(
     'comets', 'comet_', 'cometMaxMagnitude', comets,
     comets.COMET_CACHE_BUCKET_HOURS, get_comet_positions,
+    partial(find_nearby_location_key, 'comet'),
 )
 
 
@@ -69,7 +73,7 @@ async def _small_body_response(
     bucket_dt = dt_utc.replace(minute=0, second=0, microsecond=0)
     try:
         bodies = await asyncio.to_thread(
-            load_nearest_bucket, lat, lon, elevation, dt_utc, spec.bucket_hours, spec.loader,
+            load_nearest_bucket, lat, lon, elevation, dt_utc, spec.bucket_hours, spec.loader, spec.nearby,
         )
     except Exception:
         logger.exception("Failed to load %s from cache", spec.kind)

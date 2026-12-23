@@ -34,7 +34,7 @@ import comets
 
 # Settings
 import settings
-from cache_utils import location_key, normalize_location, time_bucket_utc
+from cache_utils import location_key, normalize_location, same_site, time_bucket_utc
 from db_utils import (
     claim_precompute_task,
     get_all_user_locations,
@@ -174,15 +174,14 @@ def get_target_locations() -> list[dict[str, Any]]:
     except Exception as e:
         logger.warning(f"Could not parse ASCII_SKY_PRECOMPUTE_LOCATIONS: {e}")
 
-    # Dedupliziere Locations (gleiche Koordinaten)
+    # Orte in unmittelbarer Nähe nutzen dieselben Buckets (cache_utils.same_site):
+    # nur der erste je Umkreis wird vorberechnet.
     unique_locations = []
-    seen = set()
     for loc in locations:
-        # Normalisiere auf 3 Dezimalstellen (~111m Genauigkeit)
-        # Ausreichend für astronomische Zwecke, vermeidet GPS-Ungenauigkeiten
-        key = (round(loc['latitude'], 3), round(loc['longitude'], 3))
-        if key not in seen:
-            seen.add(key)
+        if not any(
+            same_site(loc['latitude'], loc['longitude'], known['latitude'], known['longitude'])
+            for known in unique_locations
+        ):
             unique_locations.append(loc)
 
     logger.info(f"Total unique locations: {len(unique_locations)}")
