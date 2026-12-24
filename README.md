@@ -314,7 +314,7 @@ No build step: plain ES modules, loaded by `templates/index.html`.
   - `settings.js`, `auth.js`, `i18n.js`, `constants.js`
   - `locationDialog.js`, `timeInputDialog.js`, `magnitudeFilterDialog.js`, `adminUsers.js` - dialogs (`<dialog>`)
   - `ui/` - DOM helpers, dialog base, formatting, list and detail panels, help
-- `static/css/` - `tokens.css` (four colour themes as `:root[data-theme]` tokens), `base.css`, `layout.css`, `sky.css`, `components.css` (cascade layers)
+- `static/css/` - `tokens.css` (five colour themes as `:root[data-theme]` tokens), `base.css`, `layout.css`, `sky.css`, `components.css` (cascade layers)
 
 ### Documentation
 - `doc/asteroids.md` - Asteroid position and magnitude pipeline (H–G model)

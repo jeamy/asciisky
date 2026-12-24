@@ -72,6 +72,35 @@
     }
     .sky-text .g-selected { color: var(--fg); text-shadow: 0 0 8px rgb(var(--accent-rgb) / .9); }
 
+    .sky-text .g-moon { color: var(--moon, var(--accent)); }
+
+    /* Blood theme: a vignette, a glow along the horizon, a copper moon. */
+    :root[data-theme="blood"] .sky-viewport {
+        background:
+            radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(0 0 0 / .55) 100%),
+            radial-gradient(ellipse at 50% 40%, rgb(var(--accent-rgb) / .09), transparent 70%);
+    }
+    :root[data-theme="blood"] .sky-viewport[data-mode="horizon"] .sky-stage::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        top: var(--horizon-y, 50%);
+        height: 9em;
+        transform: translateY(-50%);
+        background: radial-gradient(ellipse at center, rgb(var(--accent-rgb) / .24), transparent 70%);
+        pointer-events: none;
+        z-index: 0;
+    }
+    :root[data-theme="blood"] .sky-text .g-moon {
+        text-shadow: 0 0 5px var(--moon), 0 0 14px rgb(var(--accent-rgb) / .9);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        :root[data-theme="blood"] .sky-text .g-selected { animation: blood-pulse 2.4s ease-in-out infinite; }
+    }
+    @keyframes blood-pulse {
+        50% { color: var(--accent); text-shadow: 0 0 16px var(--accent); }
+    }
+
     .sky-layer {
         position: absolute;
         inset: 0;

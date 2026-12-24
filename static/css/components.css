@@ -184,6 +184,7 @@
     .swatch[data-swatch="red"] .swatch-dot { background: #ff4b4b; }
     .swatch[data-swatch="blue"] .swatch-dot { background: #4fd5ff; }
     .swatch[data-swatch="amber"] .swatch-dot { background: #ffc857; }
+    .swatch[data-swatch="blood"] .swatch-dot { background: radial-gradient(circle at 35% 30%, #ff9a5c, #ff1f3d 45%, #610f1d); }
 
     .help-section + .help-section { margin-top: 14px; }
     .help-list { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }

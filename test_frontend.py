@@ -166,7 +166,7 @@ def test_frontend_theme_contrast():
     themes = {}
     for name, body in re.findall(r':root\[data-theme="(\w+)"\][^{]*\{([^}]*)\}', css):
         themes[name] = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", body))
-    assert set(themes) == {"green", "red", "blue", "amber"}
+    assert set(themes) == {"green", "red", "blue", "amber", "blood"}
     for name, tokens in themes.items():
         for fg in ("fg", "fg-dim", "fg-muted", "accent"):
             for bg in ("bg", "surface", "surface-2"):

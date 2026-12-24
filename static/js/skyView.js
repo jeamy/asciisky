@@ -1,7 +1,7 @@
 // The sky stage: one persistent DOM (text grid, SVG layers, labels) that is
 // re-filled on every render, never rebuilt.  Rendering is batched per frame;
 // gestures use Pointer Events for mouse, pen and touch alike.
-import { CONFIG, ASCII_ART } from './constants.js';
+import { CONFIG, ASCII_ART, GRID_SYMBOLS } from './constants.js';
 import { SkyGeometry, buildSkyGrid } from './skyGrid.js';
 import { drawGrid, drawConstellations, drawMessier } from './overlays.js';
 import { el, svgEl } from './ui/dom.js';
@@ -211,6 +211,7 @@ export class SkyView {
         this.stage.style.transform = v.mode === 'planisphere' && v.zoom !== 1
             ? `translate(${v.panX}px, ${v.panY}px) scale(${v.zoom})` : '';
         this.host.dataset.mode = v.mode;
+        this.stage.style.setProperty('--horizon-y', `${(geo.horizonRow + 0.5) * m.ch}px`);
 
         drawGrid(this.gridSvg, geo, m, { showGrid: this.layers.grid });
         if (this.layers.constellations) drawConstellations(this.conSvg, geo, m, this.constellations);
@@ -232,7 +233,8 @@ export class SkyView {
             for (const cell of row) {
                 if (SYMBOL_RE.test(cell)) {
                     if (run) { frag.append(run); run = ''; }
-                    const cls = cell === ASCII_ART.SELECTED_OBJECT ? 'g g-selected' : 'g';
+                    const cls = cell === ASCII_ART.SELECTED_OBJECT ? 'g g-selected'
+                        : cell === GRID_SYMBOLS.moon ? 'g g-moon' : 'g';
                     frag.append(el('span', { class: cls }, cell));
                 } else {
                     run += cell;

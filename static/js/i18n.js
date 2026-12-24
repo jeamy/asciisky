@@ -147,6 +147,7 @@ export const i18n = {
         theme_red: 'Rot',
         theme_blue: 'Blau',
         theme_amber: 'Bernstein',
+        theme_blood: 'Blut',
         theme_hint: 'Rot schont die Dunkeladaption der Augen bei der Beobachtung.',
 
         // account
@@ -330,6 +331,7 @@ export const i18n = {
         theme_red: 'Red',
         theme_blue: 'Blue',
         theme_amber: 'Amber',
+        theme_blood: 'Blood',
         theme_hint: 'Red preserves your eyes\' dark adaptation while observing.',
 
         account: 'Account',

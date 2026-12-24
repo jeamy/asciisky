@@ -101,6 +101,31 @@
         --curve-transit: #ffc857;
     }
 
+    :root[data-theme="blood"] {
+        /* Blood moon: decorative; "red" is the theme for dark adaptation. */
+        --accent: #ff1f3d;
+        --accent-rgb: 255 31 61;
+        --fg: #f2b8b0;
+        --fg-dim: #e06060;
+        --fg-muted: #dc4c4c;
+        --bg: #070102;
+        --surface: #120305;
+        --surface-2: #1d0509;
+        --border: #5a0d18;
+        --ui-bg: #2a060c;
+        --ui-bg-hover: #430a14;
+        --ui-bg-active: #610f1d;
+        --on-accent: #1a0003;
+        --danger: #ffb38a;
+        --moon: #ff9a5c;
+        --band-astro: rgb(70 0 12 / .55);
+        --band-naut: rgb(130 8 28 / .38);
+        --band-civil: rgb(230 60 50 / .22);
+        --curve-rise: #ff9a5c;
+        --curve-set: #d0304a;
+        --curve-transit: #f2b8b0;
+    }
+
     :root {
         --glow: 0 0 6px rgb(var(--accent-rgb) / .35);
         --overlay-constellation: rgb(var(--accent-rgb) / .7);

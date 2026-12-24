@@ -97,7 +97,7 @@ export const ASCII_ART = {
     SELECTED_OBJECT: '★'
 };
 
-export const THEMES = ['green', 'red', 'blue', 'amber'];
+export const THEMES = ['green', 'red', 'blue', 'amber', 'blood'];
 
 // Debug logging: off unless ?debug=1 or localStorage asciisky_debug=1 (O11).
 export const DEBUG = (() => {
