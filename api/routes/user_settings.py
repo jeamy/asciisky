@@ -126,7 +126,9 @@ async def get_user_settings(request: Request) -> dict[str, Any]:
 @router.put("/user/settings")
 async def update_user_settings(payload: UserSettingsModel, request: Request) -> dict[str, Any]:
     """Upsert the signed-in user's settings; omitted fields keep their values."""
-    incoming = payload.model_dump(exclude_unset=True)
+    # Filters are only changed through /filters. Pages loaded before that rule
+    # still send the copy they loaded, which must not undo a newer choice.
+    incoming = payload.model_dump(exclude_unset=True, exclude={"filters"})
     try:
         return await asyncio.to_thread(_save_settings_sync, request, incoming)
     except HTTPException:

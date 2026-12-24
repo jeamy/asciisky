@@ -120,3 +120,20 @@ def test_disabled_user_session_is_cleared(monkeypatch):
         user_settings._require_authenticated_user(_request(session))
     assert exc.value.status_code == 401
     assert session == {}
+
+
+def test_saving_other_settings_keeps_the_magnitude_filters(monkeypatch):
+    import asyncio
+
+    stored = {"filters": {"asteroidMaxMagnitude": 10.0, "cometMaxMagnitude": 14.0}}
+    monkeypatch.setattr(user_settings, "_get_user_by_id", lambda _user_id: {"id": 7, "is_active": True})
+    monkeypatch.setattr(user_settings, "db_get_user_settings", lambda _user_id: dict(stored))
+    monkeypatch.setattr(user_settings, "db_save_user_settings", lambda _user_id, value: stored.update(value))
+
+    # An open page sends the filters it loaded earlier along with a time step.
+    payload = user_settings.UserSettingsModel(
+        simTime={"offsetMinutes": 60}, filters={"asteroidMaxMagnitude": 10, "cometMaxMagnitude": 15})
+    asyncio.run(user_settings.update_user_settings(payload, _request({"user_id": 7})))
+
+    assert stored["filters"]["cometMaxMagnitude"] == 14.0
+    assert stored["simTime"]["offsetMinutes"] == 60

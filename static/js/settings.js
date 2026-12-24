@@ -53,6 +53,8 @@ export class SettingsManager {
         out.simTime = { offsetMinutes: Number.isFinite(off) ? off : 0 };
         delete out.asteroidMaxMagnitude;
         delete out.cometMaxMagnitude;
+        // Owned by /api/filters: a copy kept here would overwrite a newer choice on the next save.
+        delete out.filters;
         return out;
     }
 
