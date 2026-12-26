@@ -1,5 +1,9 @@
 # ASCII Sky – RabbitMQ/PostgreSQL Test Application
 
+<a href="https://asciisky.eibrain.org/"><img src="doc/screenshots/00-title.webp" alt="Screenshot of ASCII Sky in the “Star chart” theme: the night sky over Vienna on 26 December 2026 at 21:21 as a map in brown ink on parchment, with Orion, Sirius, Taurus and Gemini, the Milky Way, ecliptic and celestial equator. The selected Jupiter stands low in the east; on the right are its data, its altitude over the night and its four bright moons."></a>
+
+<sub>The winter sky over Vienna in the theme “Star chart”, with Jupiter selected. The interface is available in English and German. Try it: <a href="https://asciisky.eibrain.org/">asciisky.eibrain.org</a></sub>
+
 ASCII Sky is a **test and demonstration application for the combined use of RabbitMQ and PostgreSQL**. Its astronomy UI displays the current positions of the Sun, Moon, planets, asteroids, and comets as ASCII art, while providing a realistic workload for queues, workers, caching, persistence, and deduplication.
 
 The supported default setup is a **local, single-workstation system**: the web application, PostgreSQL, RabbitMQ, and the workers all run on one computer with Docker Compose and are used from a browser on that same computer. It is intended for development and experimentation, not as a production-ready public service. The repository also contains historical and experimental multi-host deployment material; that is outside the primary usage described here.
