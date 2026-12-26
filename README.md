@@ -67,9 +67,26 @@ The supported default setup is a **local, single-workstation system**: the web a
 
 ### Screenshots
 
-![ASCII Sky – Main view](doc/ASCII-0.png)
+Click a picture to enlarge it.
 
-![ASCII Sky – Sunpath overlay](doc/ASCII-1.png)
+<table>
+<tr>
+<td width="50%" valign="top"><a href="doc/screenshots/01-horizon.webp"><img src="doc/screenshots/01-horizon.webp" alt="Horizon view with the Orion Nebula selected"></a><br><b>Horizon view</b>: stars, constellations, Messier objects with a legend, and the altitude of the chosen object over the night</td>
+<td width="50%" valign="top"><a href="doc/screenshots/02-planisphere.webp"><img src="doc/screenshots/02-planisphere.webp" alt="Planisphere in the star chart theme"></a><br><b>Planisphere</b> with ecliptic and celestial equator, theme “Star chart”</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="doc/screenshots/03-fullscreen.webp"><img src="doc/screenshots/03-fullscreen.webp" alt="Full screen with the time panel"></a><br><b>Full screen</b> with smooth pan and zoom and the time panel, theme “Aurora”</td>
+<td width="50%" valign="top"><a href="doc/screenshots/04-tonight.webp"><img src="doc/screenshots/04-tonight.webp" alt="Tonight dialog"></a><br><b>Tonight</b>: darkness, clouds, Moon and the best time for every planet</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="doc/screenshots/05-calendar.webp"><img src="doc/screenshots/05-calendar.webp" alt="Sky calendar"></a><br><b>Sky calendar</b>: eclipses, close approaches, oppositions, meteor showers</td>
+<td width="50%" valign="top"><a href="doc/screenshots/06-iss.webp"><img src="doc/screenshots/06-iss.webp" alt="Path of the ISS on the planisphere"></a><br><b>ISS pass</b> with its path across the sky, theme “Twilight”</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="doc/screenshots/07-cultures.webp"><img src="doc/screenshots/07-cultures.webp" alt="Layers dialog with Chinese constellations"></a><br><b>Layers</b> and constellations of other cultures, here Chinese, theme “Blood”</td>
+<td width="50%" valign="top"><a href="doc/screenshots/08-phones.webp"><img src="doc/screenshots/08-phones.webp" alt="Three phone screens"></a><br><b>On phones</b>: horizon, details as a bottom sheet, full screen</td>
+</tr>
+</table>
 
 ## Local Usage (Single-Workstation System)
 
