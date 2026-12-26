@@ -169,7 +169,7 @@ export class DetailPanel {
         root.setAttribute('aria-labelledby', 'detail-title');
         // Phones: a tap opens the sheet fully and back; dragging also closes it.
         head.addEventListener('click', (e) => {
-            if (!this.closeBtn.contains(e.target) && matchMedia('(max-width: 767px)').matches) this.setSheet(root.dataset.sheet === 'full' ? 'half' : 'full');
+            if (!this.closeBtn.contains(e.target) && matchMedia('(max-width: 767px)').matches) this.setSheet({ peek: 'half', half: 'full', full: 'half' }[root.dataset.sheet]);
         });
         let before = 0;
         head.addEventListener('pointerdown', () => { before = root.getBoundingClientRect().height; });
@@ -177,6 +177,7 @@ export class DetailPanel {
         this.hide();
     }
 
+    /** Phones: 'peek' (title only), 'half' or 'full'. */
     setSheet(state) {
         this.root.dataset.sheet = state;
         this.grip.setAttribute('aria-expanded', String(state === 'full'));
@@ -185,8 +186,10 @@ export class DetailPanel {
     /** After a drag: up to the top, back to half, or away. */
     _snap(height, speed, before) {
         const share = height / window.innerHeight;
-        const full = this.root.dataset.sheet === 'full';
-        if (speed < -0.5) this.setSheet('full');
+        const now = this.root.dataset.sheet;
+        const full = now === 'full';
+        if (speed < -0.5) this.setSheet(now === 'peek' && share < 0.5 ? 'half' : 'full');
+        else if (now === 'peek' && share < 0.25 && speed <= 0.5 && height >= before * 0.6) this.setSheet('peek');
         else if (full ? share < 0.25 : speed > 0.5 || height < before * 0.6) this.opts.onClose();
         else if (speed > 0.5) this.setSheet('half');
         else this.setSheet(share > 0.62 ? 'full' : 'half');

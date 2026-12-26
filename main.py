@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import RedirectResponse
@@ -103,6 +103,12 @@ def _asset_version() -> str:
 # it or a proxy has cached.
 ASSET_VERSION = _asset_version()
 app.mount("/assets/{version}", StaticFiles(directory="static"), name="assets")
+
+
+@app.get("/api/version", tags=["config"])
+async def get_version():
+    """Version of the page's files; an open page compares it with its own."""
+    return JSONResponse({"version": ASSET_VERSION}, headers={"Cache-Control": "no-store"})
 
 
 def _page(name: str) -> HTMLResponse:

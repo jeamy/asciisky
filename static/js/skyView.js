@@ -16,6 +16,7 @@ const HORIZON_ROWS = CONFIG.SKY_ROWS;
 const HORIZON_COLS = CONFIG.SKY_COLS;
 const TAP_SLOP_PX = 6;
 const TWIST_SLOP_DEG = 5; // two fingers turn the planisphere only on purpose
+const PING_MS = 3000;
 const ALMOST_WHOLE = 1.15; // a planisphere zoomed less than this goes back to 1
 // Glyphs drawn as fixed one-cell boxes, so a symbol from a fallback font can
 // never shift the rest of its row.  Box drawing (U+2500..257F) stays text.
@@ -104,8 +105,22 @@ export class SkyView {
         const v = this.view;
         if (v.mode === 'planisphere') {
             if (v.zoom > 1) this.setView({ zoom: 1 });
+            if (this._geo && !this._geo.projectExact(altitude, azimuth).inside) {
+                // Far below the horizon, beyond the edge: only the horizon view shows it.
+                this.setView({ mode: 'horizon' });
+                this.render();
+                this.lookAt(altitude, azimuth);
+                return;
+            }
         } else if (v.fov < 360) {
-            this.setView({ centerAz: azimuth, centerAlt: this._geo?.zoomed ? this._geo.clampAlt(Math.max(altitude, 0.6 * this._geo.halfSpan)) : null });
+            const geo = this._geo;
+            let centerAlt = null;
+            if (geo?.zoomed) {
+                // Keep the horizon in the picture, unless the object is far below it.
+                const usual = Math.max(altitude, 0.6 * geo.halfSpan);
+                centerAlt = geo.clampAlt(altitude < usual - 0.8 * geo.halfSpan ? altitude + 0.5 * geo.halfSpan : usual);
+            }
+            this.setView({ centerAz: azimuth, centerAlt });
         }
         this._commit();
     }
@@ -212,6 +227,53 @@ export class SkyView {
         const geo = this._geo;
         if (this.view.mode !== 'horizon' || !geo?.zoomed) return;
         this.setView({ centerAlt: geo.clampAlt(geo.centerAlt + deg) });
+    }
+
+    /** Rings around the chosen object for three seconds, to find it at a glance. */
+    ping() {
+        this._endPing();
+        this._ping = el('div', { class: 'sky-ping', 'aria-hidden': 'true' }, el('span'), el('span'), el('span'));
+        this.stage.append(this._ping);
+        this._pingTimer = setTimeout(() => this._endPing(), PING_MS);
+        this.scheduleRender();
+    }
+
+    _endPing() {
+        clearTimeout(this._pingTimer);
+        this._ping?.remove();
+        this._ping = null;
+    }
+
+    /** Where the chosen object is drawn, in px of the stage; null when out of view. */
+    _chosenPoint() {
+        const m = this._metrics;
+        if (!m) return null;
+        let p = null;
+        if (this.selectedName) p = [...this._positions].find(([body]) => body.name === this.selectedName)?.[1];
+        else if (this.marked && this.sky) {
+            const d = this.sky.toAltAz(this.marked.ra, this.marked.dec);
+            p = this._geo.projectExact(d.altitude, d.azimuth);
+            if (!p.inside) p = null;
+        }
+        return p ? { x: (p.col + 0.5) * m.cw, y: (p.row + 0.5) * m.ch } : null;
+    }
+
+    /** Height of the chosen object on the screen, or null. */
+    chosenY() {
+        const p = this._chosenPoint();
+        if (!p) return null;
+        const box = this.stage.getBoundingClientRect();
+        return box.top + (p.y / this._metrics.height) * box.height;
+    }
+
+    _placePing() {
+        if (!this._ping) return;
+        const p = this._chosenPoint();
+        this._ping.hidden = !p;
+        if (p) {
+            this._ping.style.left = `${p.x}px`;
+            this._ping.style.top = `${p.y}px`;
+        }
     }
 
     scheduleRender() {
@@ -355,6 +417,7 @@ export class SkyView {
         this._geo = geo;
         this._metrics = m;
         this._positions = built.positions;
+        this._placePing();
         this.opts.onViewChange?.({ ...v, cols: lay.cols, rows: lay.rows });
     }
 

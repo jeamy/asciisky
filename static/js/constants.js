@@ -7,6 +7,7 @@ export const API_ENDPOINTS = {
     NIGHT: '/api/night',
     EVENTS: '/api/events',
     SATELLITES: '/api/satellites',
+    VERSION: '/api/version',
     SESSION_LOCATION: '/api/session/location',
     FILTERS: '/api/filters',
     USER_SETTINGS: '/api/user/settings',
@@ -75,6 +76,7 @@ export const PLANETS = ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus
 
 export const CONFIG = {
     UPDATE_INTERVAL_MS: 60000,
+    VERSION_CHECK_MS: 600000,
     // Horizon grid at 360 degrees and the planisphere's size, in cells.
     SKY_COLS: 80,
     SKY_ROWS: 40,

@@ -253,4 +253,5 @@ def test_pages_load_everything_from_one_version():
     for path in ("js/app.js", "css/themes.css", "data/figures/norse.json", "manifest.webmanifest"):
         assert client.get(prefix + path).status_code == 200, path
     assert client.get(prefix + "../main.py").status_code == 404
+    assert client.get("/api/version").json() == {"version": main.ASSET_VERSION}
     assert client.get("/api/night?lat=100&lon=0").status_code == 422

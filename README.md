@@ -391,6 +391,7 @@ All frontend calls use centralized API endpoint constants in `static/js/constant
 - `GET /api/comets` — comets using MPC data with M1/k1 magnitude model and rise/set/transit times; see `doc/comets.md`
 - `GET /api/zodiac` — zodiac and selected constellations for a location and time
 - `GET /api/messier` — Messier objects for a location and time (the page computes them itself now, like `/api/zodiac`)
+- `GET /api/version` — version of the page's files; open pages offer a reload when it changes
 - `GET /api/night` — twilight, Moon and the bodies' tracks for the night of `time`
 - `GET /api/events` — eclipses, conjunctions, oppositions, elongations, phases and seasons of the year from `time`
 - `GET /api/satellites` — visible passes of ISS, Tiangong and Hubble in the next five days

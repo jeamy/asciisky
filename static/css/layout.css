@@ -205,6 +205,8 @@
         .detail-panel { max-height: 46dvh; z-index: 19; }
         .detail-panel .panel-head { position: relative; padding-top: 16px; }
         .detail-panel .sheet-grip { position: absolute; inset: 0 0 auto; }
+        body:not(.is-immersive) .detail-panel[data-sheet="peek"]:not(.is-dragged) { height: calc(var(--sheet-peek) + env(safe-area-inset-bottom)); overflow: hidden; }
+        body:not(.is-immersive) .detail-panel[data-sheet="peek"]:not(.is-dragged) .panel-head { padding-block: 10px 2px; }
         .detail-panel[data-sheet="full"] { height: calc(100dvh - var(--bar-h)); max-height: none; }
         .detail-panel.is-dragged { max-height: none; }
     }

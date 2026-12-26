@@ -23,6 +23,7 @@ import { LayersDialog } from './features/layersDialog.js';
 import { NightDialog } from './features/nightDialog.js';
 import { EventsDialog } from './features/eventsDialog.js';
 import { SatellitesDialog, passTrack } from './features/satellitesDialog.js';
+import { newVersionAvailable } from './features/version.js';
 import { Timelapse } from './features/timelapse.js';
 import { Immersive } from './features/immersive.js';
 import { LiveCompass, compassAvailable } from './features/compass.js';
@@ -207,7 +208,10 @@ function requestUpdate(delayMs = 0) {
 
 function startTimers() {
     stopTimers();
-    updateTimer = setInterval(() => { if (state.frameTime === null) requestUpdate(); }, CONFIG.UPDATE_INTERVAL_MS);
+    updateTimer = setInterval(() => {
+        if (state.frameTime === null) requestUpdate();
+        keepUp();
+    }, CONFIG.UPDATE_INTERVAL_MS);
     let ticks = 0;
     tickTimer = setInterval(() => {
         if (state.frameTime !== null) return;
@@ -215,6 +219,13 @@ function startTimers() {
         // A satellite moves by the second, the stars by a cell in minutes.
         if (state.track || ticks++ % 10 === 0) placeSky();
     }, 1000);
+}
+
+/** What changes rarely: the night turns over at noon, the server gets a new version. */
+async function keepUp() {
+    const { night } = state;
+    if (state.frameTime === null && (!night || skyTime() < night.start || skyTime() >= night.end)) refreshNight();
+    if (await newVersionAvailable()) $('update-banner').hidden = false;
 }
 
 function stopTimers() {
@@ -374,8 +385,23 @@ function select(hit, { reveal = false } = {}) {
     if (reveal) {
         const at = isBody ? obj : view.sky.toAltAz(obj.ra, obj.dec);
         view.lookAt(at.altitude, at.azimuth);
+        view.ping();
     }
-    if (narrow()) list.setSheet('peek');
+    if (narrow()) {
+        list.setSheet('peek');
+        keepClear();
+    }
+}
+
+/** Phones: the details shrink to their title when they would cover the chosen object. */
+function keepClear() {
+    if (immersive.active) return;
+    // After the next frame the object is where the view has turned to.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        const y = view.chosenY();
+        const top = $('detail-panel').getBoundingClientRect().top;
+        if (state.selected && y !== null && y > top - 24) detail.setSheet('peek');
+    }));
 }
 
 function clearSelection() {
@@ -414,6 +440,7 @@ function pickFound({ kind, obj }) {
     view.setMarked({ ...at, label: obj[lang()] });
     const { altitude, azimuth } = view.sky.toAltAz(at.ra, at.dec);
     view.lookAt(altitude, azimuth);
+    view.ping();
 }
 
 /** From the night's list: go to the best time and select. */
@@ -589,6 +616,8 @@ function bindControls() {
     $('turn-left').addEventListener('click', () => view.turn(-turnStep()));
     $('turn-right').addEventListener('click', () => view.turn(turnStep()));
     $('status-retry').addEventListener('click', () => requestUpdate());
+    $('update-reload').addEventListener('click', () => window.location.reload());
+    $('update-later').addEventListener('click', () => { $('update-banner').hidden = true; });
 
     document.addEventListener('keydown', onKey);
     document.addEventListener('visibilitychange', () => {
@@ -601,6 +630,7 @@ function bindControls() {
             updateTimeDisplay();
             placeSky();
             requestUpdate();
+            keepUp();
             startTimers();
         }
     });
