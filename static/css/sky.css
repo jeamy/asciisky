@@ -145,6 +145,33 @@
         text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg);
     }
 
+    .sky-legend {
+        position: absolute;
+        z-index: 6;
+        left: 50%;
+        bottom: 4px;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: calc(100% - 12px);
+        margin: 0;
+        padding: 3px 10px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0 14px;
+        list-style: none;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--bg) 82%, transparent);
+        color: var(--fg-dim);
+        font: 12px/1.5 var(--font-ui);
+        pointer-events: none;
+    }
+    .legend-sign { margin-right: 5px; font-family: var(--font-mono); font-weight: 700; color: var(--accent); }
+    /* Full screen: the time panel is below, so a column under the compass. */
+    .is-immersive .sky-legend { left: 34px; top: 112px; bottom: auto; transform: none; flex-direction: column; flex-wrap: nowrap; transition: opacity .4s ease; }
+    .is-idle.is-immersive .sky-legend { opacity: 0; }
+    @media (max-height: 500px) { .is-immersive .sky-legend { top: 96px; } }
+
     .sky-footer {
         display: flex;
         align-items: center;

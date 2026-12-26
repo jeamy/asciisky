@@ -26,7 +26,7 @@ export function openHelp() {
         [GRID_SYMBOLS.saturn, 'saturn'], [GRID_SYMBOLS.uranus, 'uranus'], [GRID_SYMBOLS.neptune, 'neptune'],
         [GRID_SYMBOLS.asteroid, 'asteroids'], [GRID_SYMBOLS.comet, 'comets'],
         ['*', 'symbol_several'], ['★', 'symbol_selected'], ['✦•·', 'symbol_star'], ['@', 'symbol_galaxy'], ['%', 'symbol_open'],
-        ['#', 'symbol_globular'], ['&', 'symbol_nebula'], ['o', 'symbol_planetary'], ['✺', 'symbol_radiant'],
+        ['#', 'symbol_globular'], ['&', 'symbol_nebula'], ['o', 'symbol_planetary'], [':', 'dso_double_star'], ['✺', 'symbol_radiant'],
     ];
     dialog.setBody(
         section('help_sky_view',

@@ -5,8 +5,9 @@ import { CONFIG, ASCII_ART, GRID_SYMBOLS } from './constants.js';
 import { SkyGeometry, buildSkyGrid } from './skyGrid.js';
 import { daylightColors } from './daylight.js';
 import { drawGrid, drawFigureLabels } from './overlays.js';
-import { SkyLayers } from './skyLayers.js';
+import { DSO_GLYPHS, LEGEND, SkyLayers } from './skyLayers.js';
 import { SkyTransform } from './astro.js';
+import { t } from './i18n.js';
 import { el, svgEl } from './ui/dom.js';
 
 const FOVS = CONFIG.FOV_LEVELS;               // [360 .. 40]
@@ -211,7 +212,8 @@ export class SkyView {
         this.labelLayer = el('div', { class: 'sky-labels', 'aria-hidden': 'true' });
         this.stage = el('div', { class: 'sky-stage' }, this.canvas, this.gridSvg, this.pre, this.conSvg, this.labelLayer);
         this.probe = el('span', { class: 'sky-probe', 'aria-hidden': 'true' });
-        this.host.replaceChildren(this.stage, this.probe);
+        this.legend = el('ul', { class: 'sky-legend', hidden: true });
+        this.host.replaceChildren(this.stage, this.probe, this.legend);
 
         new ResizeObserver(() => this.scheduleRender()).observe(this.host);
         document.fonts?.ready?.then(() => { this._ratio = null; this.scheduleRender(); });
@@ -312,12 +314,24 @@ export class SkyView {
         });
         this._fixedPlaced = fixed.placed;
         drawFigureLabels(this.conSvg, m, fixed.figureLabels);
+        this._updateLegend();
         this._drawLabels(built.positions, m);
 
         this._geo = geo;
         this._metrics = m;
         this._positions = built.positions;
         this.opts.onViewChange?.({ ...v, cols: lay.cols, rows: lay.rows });
+    }
+
+    /** Explains the signs of the deep-sky objects in view; gone when there are none. */
+    _updateLegend() {
+        const seen = new Set(this._fixedPlaced.filter((p) => p.kind === 'dso').map((p) => DSO_GLYPHS[p.obj.type] || '%'));
+        const entries = LEGEND.filter(([sign]) => seen.has(sign)).map(([sign, key]) => [sign, t(key)]);
+        const key = entries.join('|');
+        if (key === this._legendKey) return;
+        this._legendKey = key;
+        this.legend.hidden = !entries.length;
+        this.legend.replaceChildren(...entries.map(([sign, text]) => el('li', {}, el('span', { class: 'legend-sign' }, sign), text)));
     }
 
     _fillText(grid) {

@@ -21,6 +21,10 @@ export const DSO_GLYPHS = {
     galaxy: '@', open_cluster: '%', globular_cluster: '#', cluster_nebula: '&', nebula: '&',
     supernova_remnant: '&', planetary_nebula: 'o', double_star: ':', star_cloud: '%',
 };
+// The legend on the map: one short word per sign, in this order.
+export const LEGEND = [
+    ['@', 'legend_galaxy'], ['%', 'legend_open'], ['#', 'legend_globular'], ['&', 'legend_nebula'], ['o', 'legend_planetary'], [':', 'legend_double'],
+];
 const MILKY_WAY = [null, ['░', 0.26], ['░', 0.42], ['▒', 0.38], ['▒', 0.52], ['▓', 0.5]];
 const RADIANT = '✺';
 
