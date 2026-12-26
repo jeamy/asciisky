@@ -8,6 +8,8 @@
 
 @layer themes {
     .sky-viewport { isolation: isolate; }
+    /* In motion (skyView.js) without the costly glow; here to win over the themes. */
+    :root .sky-viewport.is-moving :is(.sky-text, .sky-text .g) { text-shadow: none; }
 
     .swatch[data-swatch="christmas"] .swatch-dot { background: linear-gradient(135deg, #1d7a45 50%, #d8343a 50%); }
     .swatch[data-swatch="aurora"] .swatch-dot { background: linear-gradient(160deg, #7a5cff, #4dffc3 60%, #07203a); }

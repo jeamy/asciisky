@@ -1,6 +1,7 @@
 // Help dialog; every text comes from i18n.js (D7).
 import { t } from '../i18n.js';
 import { GRID_SYMBOLS, MOON_PHASE_SYMBOLS } from '../constants.js';
+import { SOURCES } from '../sources.js';
 import { el } from './dom.js';
 import { AppDialog } from './dialog.js';
 
@@ -24,7 +25,8 @@ export function openHelp() {
         [GRID_SYMBOLS.venus, 'venus'], [GRID_SYMBOLS.mars, 'mars'], [GRID_SYMBOLS.jupiter, 'jupiter'],
         [GRID_SYMBOLS.saturn, 'saturn'], [GRID_SYMBOLS.uranus, 'uranus'], [GRID_SYMBOLS.neptune, 'neptune'],
         [GRID_SYMBOLS.asteroid, 'asteroids'], [GRID_SYMBOLS.comet, 'comets'],
-        ['*', 'symbol_several'], ['★', 'symbol_selected'], ['✦ ✧', 'symbol_overlays'],
+        ['*', 'symbol_several'], ['★', 'symbol_selected'], ['✦•·', 'symbol_star'], ['@', 'symbol_galaxy'], ['%', 'symbol_open'],
+        ['#', 'symbol_globular'], ['&', 'symbol_nebula'], ['o', 'symbol_planetary'], ['✺', 'symbol_radiant'],
     ];
     dialog.setBody(
         section('help_sky_view',
@@ -40,11 +42,21 @@ export function openHelp() {
                 el('span', { class: 'help-glyph' }, sym), el('span', {}, t(key))))),
             el('p', {}, t('help_moon_phases'), ' ', Object.values(MOON_PHASE_SYMBOLS).join(' '))),
         section('help_toolbar', items([
+            ['▤', 'help_layers_desc'],
             ['✦', 'help_layer_constellations'],
-            ['✧', 'help_layer_messier'],
+            ['M', 'help_layer_messier'],
             ['☉', 'help_layer_sunpath'],
             ['⌗', 'help_layer_grid'],
             ['− +', 'help_zoom_buttons'],
+        ])),
+        section('help_features', items([
+            ['🔍', 'help_search_desc'],
+            ['🌙', 'help_night_desc'],
+            ['📅', 'help_calendar_desc'],
+            ['🛰', 'help_satellites_desc'],
+            ['▶', 'timelapse_start'],
+            ['⛶', 'help_fullscreen_desc'],
+            ['◎', 'help_compass_desc'],
         ])),
         section('help_time', el('p', {}, t('help_time_desc')), items([
             ['« »', 'help_day_step'],
@@ -59,12 +71,23 @@ export function openHelp() {
             ['[ ]', 'help_hour_step'],
             ['{ }', 'help_day_step'],
             ['T', 'help_now'],
+            ['S', 'search_sky'],
+            ['N', 'tonight'],
+            ['C', 'calendar'],
+            ['L', 'layers'],
+            ['F', 'fullscreen'],
+            ['␣', 'timelapse_start'],
             ['Esc', 'help_key_escape'],
         ])),
         section('help_list', el('p', {}, t('help_list_desc'))),
         section('magnitude_filters', el('p', {}, t('help_filters_desc'))),
         section('help_location', el('p', {}, t('help_location_desc'))),
         section('help_account', el('p', {}, t('help_account_desc1')), el('p', {}, t('help_account_desc2')), el('p', {}, t('help_account_desc3'))),
+        section('help_sources',
+            el('p', {}, t('help_sources_desc')),
+            el('ul', { class: 'source-list' }, SOURCES.map((s) => el('li', {},
+                el('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.name), ` – ${t(s.use)}`,
+                s.licence ? el('small', { class: 'muted' }, ` (${t('licence')}: ${s.licence})`) : null)))),
         section('help_source', el('p', {}, t('help_source_desc'), ' ',
             el('a', { href: REPO_URL, target: '_blank', rel: 'noopener' }, REPO_URL))),
     );

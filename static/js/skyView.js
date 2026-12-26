@@ -4,15 +4,16 @@
 import { CONFIG, ASCII_ART, GRID_SYMBOLS } from './constants.js';
 import { SkyGeometry, buildSkyGrid } from './skyGrid.js';
 import { daylightColors } from './daylight.js';
-import { drawGrid, drawConstellations, drawMessier } from './overlays.js';
+import { drawGrid, drawFigureLabels } from './overlays.js';
+import { SkyLayers } from './skyLayers.js';
+import { SkyTransform } from './astro.js';
 import { el, svgEl } from './ui/dom.js';
 
-const FOVS = CONFIG.FOV_LEVELS;               // [360, 180, 120, 90]
+const FOVS = CONFIG.FOV_LEVELS;               // [360 .. 40]
 const ZOOMS = CONFIG.PLANISPHERE_ZOOM_LEVELS; // [1, 1.5, 2, 3]
 const HORIZON_ROWS = CONFIG.SKY_ROWS;
 const HORIZON_COLS = CONFIG.SKY_COLS;
 const TAP_SLOP_PX = 6;
-const PINCH_STEP = 1.3;
 // Glyphs drawn as fixed one-cell boxes, so a symbol from a fallback font can
 // never shift the rest of its row.  Box drawing (U+2500..257F) stays text.
 const SYMBOL_RE = /[←-⓿▀-⯿]/;
@@ -24,13 +25,14 @@ const CELL_CLASSES = {
     [GRID_SYMBOLS.sun]: 'g g-sun',
 };
 
+const COARSE = matchMedia('(pointer: coarse)');
 const wrap360 = (deg) => ((deg % 360) + 360) % 360;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export class SkyView {
     /**
      * @param {HTMLElement} host  the viewport element (its size decides the grid)
-     * @param {object} opts  onSelect(hits, point), onViewChange(view), onViewCommit(view)
+     * @param {object} opts  onSelect(hits, point), onViewChange(view), onViewCommit(view), onGrab()
      */
     constructor(host, opts = {}) {
         this.host = host;
@@ -39,10 +41,13 @@ export class SkyView {
             mode: 'horizon', centerAz: 180, fov: 360, rotation: 0, zoom: 1, panX: 0, panY: 0,
             centerAlt: null, // zoomed horizon: altitude of the view centre (null = horizon near the bottom)
         };
-        this.layers = { constellations: false, messier: false, grid: true };
+        this.layers = { grid: true };
         this.bodies = [];
-        this.constellations = [];
-        this.messier = [];
+        this.catalog = null;   // catalog.js
+        this.figures = null;   // constellations of the chosen culture
+        this.place = null;     // { date (ms), latitude, longitude }
+        this.track = null;     // a satellite's pass
+        this.marked = null;    // the chosen star, deep-sky object or radiant
         this.selectedName = null;
         this.labels = { north: 'N', east: 'E', south: 'S', west: 'W' };
         this.displayName = (n) => n;
@@ -63,8 +68,8 @@ export class SkyView {
         Object.assign(v, patch);
         v.centerAz = wrap360(v.centerAz);
         v.rotation = wrap360(v.rotation);
-        if (!FOVS.includes(v.fov)) v.fov = 360;
-        if (!ZOOMS.includes(v.zoom)) v.zoom = 1;
+        if (!(v.fov >= FOVS.at(-1) && v.fov <= 360)) v.fov = 360;
+        if (!(v.zoom >= 1 && v.zoom <= ZOOMS.at(-1))) v.zoom = 1;
         if (v.zoom === 1) { v.panX = 0; v.panY = 0; }
         this.scheduleRender();
     }
@@ -74,8 +79,34 @@ export class SkyView {
         this.scheduleRender();
     }
 
-    setConstellations(list) { this.constellations = list || []; this.scheduleRender(); }
-    setMessier(list) { this.messier = list || []; this.scheduleRender(); }
+    setCatalog(catalog) { this.catalog = catalog; this.scheduleRender(); }
+    setFigures(figures) { this.figures = figures; this.scheduleRender(); }
+    /** Time (ms) and place of the fixed sky. */
+    setPlace(date, latitude, longitude) { this.place = { date, latitude, longitude }; this.scheduleRender(); }
+    setTrack(track) { this.track = track; this.scheduleRender(); }
+    setMarked(marked) { this.marked = marked; this.scheduleRender(); }
+
+    /** The transformation of the current time and place, or null. */
+    get sky() {
+        const p = this.place;
+        if (!p) return null;
+        if (!this._sky || this._sky.time !== p.date || this._sky.latitude !== p.latitude || this._sky.longitude !== p.longitude) {
+            this._sky = new SkyTransform(p.date, p.latitude, p.longitude);
+        }
+        return this._sky;
+    }
+
+    /** Turn towards a direction, as far as the view can move. */
+    lookAt(altitude, azimuth) {
+        const v = this.view;
+        if (v.mode === 'planisphere') {
+            if (v.zoom > 1) this.setView({ zoom: 1 });
+        } else if (v.fov < 360) {
+            this.setView({ centerAz: azimuth, centerAlt: this._geo?.zoomed ? this._geo.clampAlt(Math.max(altitude, 0.6 * this._geo.halfSpan)) : null });
+        }
+        this._commit();
+    }
+
     setLayers(patch) { Object.assign(this.layers, patch); this.scheduleRender(); }
     setSelected(name) { this.selectedName = name || null; this.scheduleRender(); }
 
@@ -89,18 +120,49 @@ export class SkyView {
     /** Step the field of view (horizon) or the zoom (planisphere); +1 = closer. */
     stepZoom(dir) {
         const v = this.view;
+        const flat = v.mode === 'planisphere';
+        // Levels from far to near; the next one from wherever a pinch left the view.
+        const near = flat ? ZOOMS.map((z) => z) : FOVS.map((f) => 360 / f);
+        const now = flat ? v.zoom : 360 / v.fov;
+        const next = dir > 0 ? near.find((n) => n > now * 1.01) : near.findLast((n) => n < now * 0.99);
+        if (next) this.zoomBy(next / now, null, true);
+    }
+
+    /** Zoom by a factor around a point of the screen (default: the middle). */
+    zoomBy(factor, point = null, exact = false) {
+        const v = this.view;
+        const box = this.host.getBoundingClientRect();
+        const dx = point ? point.x - (box.left + box.width / 2) : 0;
+        const dy = point ? point.y - (box.top + box.height / 2) : 0;
         if (v.mode === 'planisphere') {
-            const i = clamp(ZOOMS.indexOf(v.zoom) + dir, 0, ZOOMS.length - 1);
-            if (ZOOMS[i] === v.zoom) return;
-            const f = ZOOMS[i] / v.zoom;
-            this.setView({ zoom: ZOOMS[i], panX: v.panX * f, panY: v.panY * f });
+            const zoom = clamp(v.zoom * factor, 1, ZOOMS.at(-1));
+            if (zoom === v.zoom) return;
+            const f = zoom / v.zoom;
+            const pan = this._clampPan(dx - (dx - v.panX) * f, dy - (dy - v.panY) * f, zoom);
+            this.setView({ zoom, ...pan });
         } else {
-            const i = clamp(FOVS.indexOf(v.fov) + dir, 0, FOVS.length - 1);
-            if (FOVS[i] === v.fov) return;
-            // Back at 360 degrees the whole sky shows: forget the altitude.
-            this.setView({ fov: FOVS[i], ...(FOVS[i] === 360 ? { centerAlt: null } : {}) });
+            let fov = clamp(v.fov / factor, FOVS.at(-1), 360);
+            // Between 240 and 360 degrees there is no good picture: jump over it.
+            if (fov > 240 && !exact) fov = factor > 1 ? 240 : 360;
+            fov = Math.round(fov * 10) / 10;
+            if (fov === v.fov) return;
+            if (fov === 360) {
+                // Back at 360 degrees the whole sky shows: forget the altitude.
+                this.setView({ fov, centerAlt: null });
+            } else {
+                const before = this._degPerPx();
+                const after = (before * fov) / v.fov;
+                const patch = { fov, centerAz: v.centerAz + dx * (before - after) };
+                if (this._geo?.zoomed) patch.centerAlt = this._geo.centerAlt - dy * (before - after);
+                this.setView(patch);
+            }
         }
-        this._commit();
+        this._commitSoon();
+    }
+
+    _commitSoon() {
+        clearTimeout(this._commitTimer);
+        this._commitTimer = setTimeout(() => this._commit(), 250);
     }
 
     /** Turn the view: azimuth (horizon) or rotation (planisphere) in degrees. */
@@ -122,8 +184,20 @@ export class SkyView {
         this._pending = true;
         requestAnimationFrame(() => {
             this._pending = false;
+            this._noteMotion();
             this.render();
         });
+    }
+
+    /** While frames follow each other the glow of the text is off: blurring it costs more than all the drawing. */
+    _noteMotion() {
+        const now = performance.now();
+        if (now - (this._lastFrame || 0) < 600) {
+            this.host.classList.add('is-moving');
+            clearTimeout(this._still);
+            this._still = setTimeout(() => this.host.classList.remove('is-moving'), 700);
+        }
+        this._lastFrame = now;
     }
 
     // ----- DOM -----
@@ -131,10 +205,11 @@ export class SkyView {
     _mount() {
         this.pre = el('pre', { class: 'sky-text', 'aria-hidden': 'true' });
         this.gridSvg = svgEl('svg', { class: 'sky-layer sky-grid', 'aria-hidden': 'true' });
+        this.canvas = el('canvas', { class: 'sky-layer sky-fixed', 'aria-hidden': 'true' });
+        this.fixed = new SkyLayers(this.canvas);
         this.conSvg = svgEl('svg', { class: 'sky-layer sky-constellations', 'aria-hidden': 'true' });
-        this.mesSvg = svgEl('svg', { class: 'sky-layer sky-messier', 'aria-hidden': 'true' });
         this.labelLayer = el('div', { class: 'sky-labels', 'aria-hidden': 'true' });
-        this.stage = el('div', { class: 'sky-stage' }, this.gridSvg, this.pre, this.conSvg, this.mesSvg, this.labelLayer);
+        this.stage = el('div', { class: 'sky-stage' }, this.canvas, this.gridSvg, this.pre, this.conSvg, this.labelLayer);
         this.probe = el('span', { class: 'sky-probe', 'aria-hidden': 'true' });
         this.host.replaceChildren(this.stage, this.probe);
 
@@ -169,7 +244,7 @@ export class SkyView {
         // A part of the horizon: readable glyphs, as many columns as fit.  The
         // planisphere always takes the horizon's font (for the same field of
         // view) and fills the whole area with it.
-        if (v.fov < 360) font = Math.max(CONFIG.MIN_FONT_PX, font);
+        if (v.fov < 360) font = Math.max(COARSE.matches ? CONFIG.MIN_FONT_PX_TOUCH : CONFIG.MIN_FONT_PX, font);
         if (v.mode === 'planisphere') {
             const cols = clamp(Math.floor(W / (font * rw)), 24, 240);
             const rows = clamp(Math.floor(H / (font * rh)), 12, 120);
@@ -225,10 +300,18 @@ export class SkyView {
         this.stage.style.setProperty('--horizon-y', `${(geo.horizonRow + 0.5) * m.ch}px`);
 
         drawGrid(this.gridSvg, geo, m, { showGrid: this.layers.grid });
-        if (this.layers.constellations) drawConstellations(this.conSvg, geo, m, this.constellations);
-        else this.conSvg.replaceChildren();
-        this._messierPlaced = this.layers.messier ? drawMessier(this.mesSvg, geo, m, this.messier) : [];
-        if (!this.layers.messier) this.mesSvg.replaceChildren();
+        // Names of stars keep clear of the bodies and of the chosen one's label.
+        const reserved = [...built.positions].map(([body, p]) => {
+            const half = body.name === this.selectedName ? (this.displayName(body.name).length + 9) / 2 : 1;
+            const top = body.type && body.name !== this.selectedName ? 1 : 0; // small bodies carry their name above
+            return [(p.col + 0.5 - (top ? 6 : half)) * m.cw, (p.row - top) * m.ch, (p.col + 0.5 + (top ? 6 : half)) * m.cw, (p.row + (half > 1 ? 2 : 1)) * m.ch];
+        });
+        const fixed = this.fixed.draw({
+            geo, m, view: v, sky: this.sky, catalog: this.catalog, figures: this.figures,
+            layers: this.layers, track: this.track, marked: this.marked, font: lay.font, reserved,
+        });
+        this._fixedPlaced = fixed.placed;
+        drawFigureLabels(this.conSvg, m, fixed.figureLabels);
         this._drawLabels(built.positions, m);
 
         this._geo = geo;
@@ -274,7 +357,7 @@ export class SkyView {
 
     // ----- hit test -----
 
-    /** Bodies and Messier objects near a screen point, nearest first. */
+    /** Bodies and objects of the fixed sky near a screen point, nearest first. */
     hitTest(clientX, clientY, coarse = false) {
         if (!this._geo) return [];
         const rect = this.stage.getBoundingClientRect();
@@ -286,9 +369,11 @@ export class SkyView {
             const d = this._geo.cellDistance({ row, col }, pos);
             if (d <= radius) hits.push({ kind: 'body', obj: body, d });
         }
-        for (const p of this._messierPlaced || []) {
+        for (const p of this._fixedPlaced || []) {
             const d = this._geo.cellDistance({ row, col }, p);
-            if (d <= radius) hits.push({ kind: 'messier', obj: p.obj, d });
+            // Among the many stars, bodies and the brighter stars come first.
+            const handicap = p.kind === 'star' ? 0.4 + Math.max(0, p.obj.magnitude) * 0.15 : 0.2;
+            if (d <= radius) hits.push({ kind: p.kind, obj: p.obj, d: d + handicap });
         }
         hits.sort((a, b) => a.d - b.d);
         return hits;
@@ -300,6 +385,7 @@ export class SkyView {
         if (e.button !== undefined && e.button > 0) return;
         this.host.setPointerCapture?.(e.pointerId);
         this._stopInertia();
+        this.opts.onGrab?.();
         this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (this._pointers.size === 1) {
             this._gesture = {
@@ -319,8 +405,14 @@ export class SkyView {
         if (!g) return;
         if (g.pinch) {
             const d = this._pinchDistance();
-            if (d > g.pinch * PINCH_STEP) { this.stepZoom(1); g.pinch = d; }
-            else if (d < g.pinch / PINCH_STEP) { this.stepZoom(-1); g.pinch = d; }
+            const [a, b] = [...this._pointers.values()];
+            const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            if (g.middle) this._pan(middle.x - g.middle.x, middle.y - g.middle.y);
+            g.middle = middle;
+            // Out of the full circle only with a clear gesture.
+            const threshold = this.view.mode === 'horizon' && this.view.fov > 200 ? 1.2 : 1.01;
+            const f = d / g.pinch;
+            if (f > threshold || f < 1 / threshold) { this.zoomBy(f, middle); g.pinch = d; }
             return;
         }
         if (!g.moved && Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < TAP_SLOP_PX) return;
@@ -380,10 +472,13 @@ export class SkyView {
 
     _onWheel(e) {
         e.preventDefault();
-        const now = performance.now();
-        if (this._lastWheel && now - this._lastWheel < 180) return;
-        this._lastWheel = now;
-        this.stepZoom(e.deltaY < 0 ? 1 : -1);
+        // A notch of a wheel is about 100 px; a touchpad sends many small steps.
+        const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+        this._wheel = (this._wheel || 0) + clamp(px, -150, 150);
+        const threshold = this.view.mode === 'horizon' && this.view.fov > 200 ? 60 : 4;
+        if (Math.abs(this._wheel) < threshold) return;
+        this.zoomBy(Math.exp(-this._wheel / 500), { x: e.clientX, y: e.clientY });
+        this._wheel = 0;
     }
 
     _degPerPx() {
@@ -402,9 +497,21 @@ export class SkyView {
         return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 1;
     }
 
-    _clampPan(x, y) {
+    /** Move the picture under two fingers. */
+    _pan(dx, dy) {
+        const v = this.view;
+        if (v.mode === 'planisphere') {
+            if (v.zoom > 1) this.setView(this._clampPan(v.panX + dx, v.panY + dy));
+            return;
+        }
+        const perPx = this._degPerPx();
+        const patch = { centerAz: v.centerAz - dx * perPx };
+        if (this._geo?.zoomed) patch.centerAlt = this._geo.centerAlt = this._geo.clampAlt(this._geo.centerAlt + dy * perPx);
+        this.setView(patch);
+    }
+
+    _clampPan(x, y, z = this.view.zoom) {
         const m = this._metrics;
-        const z = this.view.zoom;
         if (!m) return { panX: x, panY: y };
         const maxX = (m.width * (z - 1)) / 2;
         const maxY = (m.height * (z - 1)) / 2;

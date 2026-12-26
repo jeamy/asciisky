@@ -396,6 +396,12 @@
         --bar-h: 52px;
         --tap: 40px;
         --sheet-peek: 56px;
+        /* The time slider: day, twilight, night. */
+        --time-day: rgb(var(--accent-rgb) / .55);
+        --time-civil: rgb(var(--accent-rgb) / .38);
+        --time-naut: rgb(var(--accent-rgb) / .24);
+        --time-astro: rgb(var(--accent-rgb) / .13);
+        --time-night: rgb(var(--accent-rgb) / .05);
         --font-mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, "Liberation Mono", monospace;
         --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
         color-scheme: dark;

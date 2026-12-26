@@ -9,6 +9,8 @@
         color: var(--fg);
         font: 15px/1.4 var(--font-ui);
         -webkit-text-size-adjust: 100%;
+        overscroll-behavior: none; /* dragging the sky must not reload the page */
+        -webkit-tap-highlight-color: transparent;
     }
 
     h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.2; }
@@ -19,7 +21,7 @@
 
     button, input, select { font: inherit; color: inherit; }
 
-    button { cursor: pointer; }
+    button { cursor: pointer; touch-action: manipulation; }
     button:disabled { cursor: default; opacity: .45; }
 
     :focus { outline: none; }
@@ -39,6 +41,14 @@
     }
     .skip-link:focus { top: 8px; }
 
+    .only-phone { display: none !important; }
+    /* Phones, upright or lying. */
+    @media (max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) {
+        .only-phone { display: revert !important; }
+        .no-phone, .is-immersive #time-now .only-phone { display: none !important; }
+    }
+    @media (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) { #time-now .only-phone { display: none !important; } }
+
     .muted { color: var(--fg-muted); }
 
     input[type="text"], input[type="search"], input[type="number"], input[type="password"],
@@ -50,6 +60,9 @@
         border: 1px solid var(--border);
         border-radius: var(--radius);
     }
+    select { width: 100%; min-height: var(--tap); padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+    /* iOS zooms the page into smaller fields. */
+    @media (pointer: coarse) { input, select { font-size: 16px; } }
     input:focus-visible { border-color: var(--accent); }
     input[type="range"] { accent-color: var(--accent); width: 100%; }
 

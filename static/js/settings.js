@@ -1,6 +1,6 @@
 // Settings of asciisky: kept in localStorage, synchronised with the session
 // location and, for signed-in users, with the user settings on the server.
-import { API_ENDPOINTS, CONFIG, DEFAULT_LOCATION, THEMES } from './constants.js';
+import { API_ENDPOINTS, CONFIG, DEFAULT_LOCATION, LAYERS, THEMES } from './constants.js';
 
 const STORAGE_KEY = 'asciisky_settings';
 const MAX_SIM_OFFSET_MIN = 525600; // one year
@@ -99,11 +99,11 @@ export class SettingsManager {
     /** Stored field of view, or null for the default of the screen size. */
     getFov() {
         const v = this.settings.display?.fovDeg;
-        return CONFIG.FOV_LEVELS.includes(v) ? v : null;
+        return v >= CONFIG.FOV_LEVELS.at(-1) && v <= 360 ? v : null;
     }
 
     setFov(fov) {
-        this._display().fovDeg = CONFIG.FOV_LEVELS.includes(fov) ? fov : null;
+        this._display().fovDeg = fov;
         this.saveSettings();
     }
 
@@ -129,11 +129,11 @@ export class SettingsManager {
 
     getPlanisphereZoom() {
         const v = this.settings.display?.planisphereZoom;
-        return CONFIG.PLANISPHERE_ZOOM_LEVELS.includes(v) ? v : 1;
+        return v >= 1 && v <= CONFIG.PLANISPHERE_ZOOM_LEVELS.at(-1) ? v : 1;
     }
 
     setPlanisphereZoom(zoom) {
-        this._display().planisphereZoom = CONFIG.PLANISPHERE_ZOOM_LEVELS.includes(zoom) ? zoom : 1;
+        this._display().planisphereZoom = Math.round(zoom * 100) / 100;
         this.saveSettings();
     }
 
@@ -173,12 +173,25 @@ export class SettingsManager {
         this.saveSettings();
     }
 
-    getConstellationsVisible() { return this._option('showConstellations', false); }
-    setConstellationsVisible(v) { this._setOption('showConstellations', v); }
-    getMessierVisible() { return this._option('showMessier', false); }
-    setMessierVisible(v) { this._setOption('showMessier', v); }
-    getGridVisible() { return this._option('showGrid', true); }
-    setGridVisible(v) { this._setOption('showGrid', v); }
+    /** Which layers show, by key (constants.js). */
+    getLayers() {
+        return Object.fromEntries(LAYERS.map(([key, option, fallback]) => [key, this._option(option, fallback)]));
+    }
+
+    setLayer(key, on) {
+        const layer = LAYERS.find(([k]) => k === key);
+        if (layer) this._setOption(layer[1], on);
+    }
+
+    getCulture() {
+        const culture = this.settings?.options?.culture;
+        return typeof culture === 'string' && /^\w+$/.test(culture) ? culture : 'western';
+    }
+
+    setCulture(culture) {
+        this.settings.options = { ...this.settings.options, culture };
+        this.saveSettings();
+    }
 
     // --- simulated time ---
     getSimulatedOffsetMinutes() {
@@ -192,7 +205,7 @@ export class SettingsManager {
 
     setSimulatedTime(offsetMinutes = 0) {
         const off = Number.isFinite(offsetMinutes)
-            ? Math.max(-MAX_SIM_OFFSET_MIN, Math.min(MAX_SIM_OFFSET_MIN, Math.trunc(offsetMinutes)))
+            ? Math.max(-MAX_SIM_OFFSET_MIN, Math.min(MAX_SIM_OFFSET_MIN, Math.round(offsetMinutes * 60) / 60)) // to the second
             : 0;
         this.settings.simTime = { offsetMinutes: off };
         this.saveSettings();

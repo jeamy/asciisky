@@ -4,7 +4,8 @@ import { PLANETS } from '../constants.js';
 import { t } from '../i18n.js';
 import { listSymbol } from '../skyGrid.js';
 import { el } from './dom.js';
-import { displayName, fmtClock, fmtDegrees, fmtNumber } from './format.js';
+import { displayName, fmtDegrees, fmtNumber } from './format.js';
+import { hitSymbol, hitTitle } from '../features/objectInfo.js';
 
 const byMagnitude = (a, b) => (Number.isFinite(a.magnitude) ? a.magnitude : 99) - (Number.isFinite(b.magnitude) ? b.magnitude : 99);
 
@@ -23,7 +24,11 @@ export class ObjectList {
         this.filterBtn = el('button', { type: 'button', class: 'icon-btn', onclick: () => opts.onFilters() }, '⚙');
         this.grip = el('button', { type: 'button', class: 'sheet-grip', 'aria-controls': root.id, onclick: () => this.cycleSheet() });
         this.body = el('div', { class: 'panel-body' });
-        root.replaceChildren(this.grip, el('header', { class: 'panel-head' }, this.titleEl, this.filterBtn), this.body);
+        const head = el('header', { class: 'panel-head' }, this.titleEl, this.filterBtn);
+        // On phones the whole title bar opens the sheet.
+        head.addEventListener('click', (e) => { if (!this.filterBtn.contains(e.target)) this.cycleSheet(); });
+        root.replaceChildren(this.grip, head, this.body);
+        for (const handle of [this.grip, head]) dragSheet(handle, root, { onEnd: (height, speed) => this._snap(height, speed) });
         root.dataset.sheet = 'peek';
     }
 
@@ -32,6 +37,13 @@ export class ObjectList {
         const order = ['peek', 'half', 'full'];
         const next = order[(order.indexOf(this.root.dataset.sheet) + 1) % order.length];
         this.setSheet(next);
+    }
+
+    /** After a drag: the nearest state, a flick goes on to the next one. */
+    _snap(height, speed) {
+        const share = height / window.innerHeight;
+        if (Math.abs(speed) > 0.5) this.setSheet(speed > 0 ? (share > 0.6 ? 'half' : 'peek') : (share > 0.45 ? 'full' : 'half'));
+        else this.setSheet(share < 0.28 ? 'peek' : share < 0.7 ? 'half' : 'full');
     }
 
     setSheet(state) {
@@ -92,6 +104,53 @@ export class ObjectList {
     }
 }
 
+/**
+ * Drag a bottom sheet by its handle.  ``onEnd`` gets the height it was let go
+ * at and the speed (px/ms, down positive); a tap stays a click.
+ */
+export function dragSheet(handle, sheet, { onEnd }) {
+    let drag = null;
+    let moved = false;
+    handle.addEventListener('pointerdown', (e) => {
+        if (!matchMedia('(max-width: 767px)').matches || e.button > 0) return;
+        drag = { y: e.clientY, height: sheet.getBoundingClientRect().height, last: e.clientY, time: e.timeStamp, speed: 0 };
+        moved = false;
+    });
+    handle.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const dy = e.clientY - drag.y;
+        if (!moved && Math.abs(dy) < 6) return;
+        if (!moved) {
+            moved = true;
+            handle.setPointerCapture(e.pointerId);
+            sheet.classList.add('is-dragged');
+        }
+        drag.speed = (e.clientY - drag.last) / Math.max(1, e.timeStamp - drag.time);
+        drag.last = e.clientY;
+        drag.time = e.timeStamp;
+        sheet.style.height = `${Math.max(40, Math.min(window.innerHeight * 0.92, drag.height - dy))}px`;
+    });
+    const end = () => {
+        if (!drag) return;
+        const { speed } = drag;
+        drag = null;
+        if (!moved) return;
+        const { height } = sheet.getBoundingClientRect();
+        sheet.classList.remove('is-dragged');
+        sheet.style.height = '';
+        onEnd(height, speed);
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    // The click after a drag is not a tap.
+    handle.addEventListener('click', (e) => {
+        if (!moved) return;
+        moved = false;
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+}
+
 export class DetailPanel {
     /**
      * @param {HTMLElement} root
@@ -103,8 +162,12 @@ export class DetailPanel {
         this.closeBtn = el('button', { type: 'button', class: 'icon-btn', onclick: () => opts.onClose() }, '×');
         this.titleEl = el('h2', { class: 'panel-title', id: 'detail-title' });
         this.body = el('div', { class: 'panel-body' });
-        root.replaceChildren(el('header', { class: 'panel-head' }, this.titleEl, this.closeBtn), this.body);
+        const head = el('header', { class: 'panel-head' }, el('span', { class: 'sheet-grip', 'aria-hidden': 'true' }), this.titleEl, this.closeBtn);
+        root.replaceChildren(head, this.body);
         root.setAttribute('aria-labelledby', 'detail-title');
+        let full = 0;
+        head.addEventListener('pointerdown', () => { full = root.getBoundingClientRect().height; });
+        dragSheet(head, root, { onEnd: (height, speed) => { if (speed > 0.5 || height < full * 0.6) opts.onClose(); } });
         this.hide();
     }
 
@@ -124,45 +187,22 @@ export class DetailPanel {
     showChoice(hits) {
         this.titleEl.textContent = t('multiple_objects_found');
         this.body.replaceChildren(el('ul', { class: 'object-list' }, hits.map((hit) => {
-            const obj = hit.obj;
             const btn = el('button', { type: 'button', class: 'object-row' },
-                el('span', { class: 'obj-symbol', 'aria-hidden': 'true' }, hit.kind === 'messier' ? '✧' : listSymbol(obj)),
-                el('span', { class: 'obj-name' }, hit.kind === 'messier' ? messierTitle(obj) : displayName(obj.name)),
-                el('span', { class: 'obj-value' }, fmtDegrees(obj.altitude, 0)));
+                el('span', { class: 'obj-symbol', 'aria-hidden': 'true' }, hitSymbol(hit)),
+                el('span', { class: 'obj-name' }, hitTitle(hit)),
+                el('span', { class: 'obj-value' }, Number.isFinite(hit.obj.altitude) ? fmtDegrees(hit.obj.altitude, 0) : ''));
             btn.addEventListener('click', () => this.opts.onPick(hit));
             return el('li', {}, btn);
         })));
         this._show();
     }
 
-    /** One object; ``kind`` is 'body' or 'messier'. */
-    showObject(kind, obj, timeZone) {
-        const isMessier = kind === 'messier';
-        this.titleEl.replaceChildren(
-            el('span', { class: 'obj-symbol', 'aria-hidden': 'true' }, isMessier ? '✧' : listSymbol(obj)), ' ',
-            isMessier ? messierTitle(obj) : displayName(obj.name));
-        const rows = [
-            [t('altitude'), fmtDegrees(obj.altitude)],
-            [t('azimuth'), fmtDegrees(obj.azimuth)],
-        ];
-        if (!isMessier && Number.isFinite(obj.distance)) rows.push([t('distance'), `${fmtNumber(obj.distance, 3)} ${t('au')}`]);
-        if (obj.rise_time) rows.push([t('rise_time'), fmtClock(obj.rise_time, timeZone)]);
-        if (obj.transit_time) rows.push([t('transit_time'), fmtClock(obj.transit_time, timeZone)]);
-        if (obj.set_time) rows.push([t('set_time'), fmtClock(obj.set_time, timeZone)]);
-        if (typeof obj.phase === 'number') {
-            rows.push([t('phase'), `${fmtNumber(obj.phase * 100)} %${obj.phase_name ? ` · ${t(obj.phase_name)}` : ''}`]);
-        }
-        if (Number.isFinite(obj.magnitude)) rows.push([t('magnitude'), fmtNumber(obj.magnitude)]);
-        if (isMessier && obj.type) rows.push([t('object_type'), String(obj.type)]);
-        if (isMessier && obj.constellation) rows.push([t('constellation'), t(obj.constellation)]);
-        if (!(obj.altitude > 0)) rows.push(['', t('below_horizon')]);
-        this.body.replaceChildren(el('dl', { class: 'detail-list' }, rows.map(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])));
+    /** One object, as features/objectInfo.js describes it. */
+    showObject({ symbol, title, rows, nodes }) {
+        this.titleEl.replaceChildren(el('span', { class: 'obj-symbol', 'aria-hidden': 'true' }, symbol), ' ', title);
+        this.body.replaceChildren(
+            el('dl', { class: 'detail-list' }, rows.map(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])),
+            ...nodes);
         this._show();
     }
-}
-
-function messierTitle(obj) {
-    const id = obj.id || '';
-    const name = obj.name && obj.name !== id ? ` ${obj.name}` : '';
-    return `${id}${name}`.trim() || 'Messier';
 }

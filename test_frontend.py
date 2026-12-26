@@ -136,12 +136,18 @@ def test_frontend_i18n_tables_are_symmetric():
 
 @needs_node
 def test_frontend_uses_only_known_i18n_keys():
-    sources = [p for p in JS.rglob("*.js") if p.name not in {"adminUsers.js", "i18n.js"}]
+    sources = [p for p in JS.rglob("*.js") if p.name != "i18n.js"]
     used = set()
     for path in sources:
         used.update(re.findall(r"\bt\('([a-zA-Z_]+)'\)", path.read_text(encoding="utf-8")))
     html = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+    html += (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
     used.update(re.findall(r'data-i18n(?:-title|-aria)?="([a-z_]+)"', html))
+    # Keys put together from data.
+    used.update(re.findall(r"use: '(\w+)'", (JS / "sources.js").read_text(encoding="utf-8")))
+    used.update(f"dso_{o['type']}" for o in json.loads((ROOT / "static" / "data" / "deepsky.json").read_text(encoding="utf-8")))
+    for key, _ in re.findall(r"\['(\w+)', '(show\w+)'", (JS / "constants.js").read_text(encoding="utf-8")):
+        used.update((f"layer_{key}", f"layer_{key}_desc"))
     out = run_node(f"""
         const {{ i18n }} = await import('{(JS / "i18n.js").as_uri()}');
         console.log(JSON.stringify(Object.keys(i18n.de)));
@@ -203,6 +209,23 @@ def test_twilight_sky_stays_readable():
         for colour in sky.values():
             for fg in ("fg", "fg-dim", "accent"):
                 assert _contrast(tokens[fg], colour) >= 4.5, (fg, sky)
+
+
+def test_no_german_text_outside_the_tables():
+    """Texts belong into i18n.js (or carry de and en side by side, like the showers)."""
+    for path in JS.rglob("*.js"):
+        if path.name in {"i18n.js", "showers.js"}:
+            continue
+        code = re.sub(r"//.*|/\*.*?\*/", "", path.read_text(encoding="utf-8"))
+        assert not re.search(r"['\"`>][^'\"`\n]*[äöüÄÖÜ][^'\"`\n]*['\"`<]", code), path.name
+
+
+def test_sources_are_named_everywhere():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    sources = re.findall(r"name: '([^']+)', url: '([^']+)'", (JS / "sources.js").read_text(encoding="utf-8"))
+    assert len(sources) >= 14
+    for name, url in sources:
+        assert f"[{name}]({url})" in readme, name
 
 
 def test_small_body_frontend_loaders_share_url_builder():

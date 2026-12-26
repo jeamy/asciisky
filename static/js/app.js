@@ -1,6 +1,6 @@
 // asciisky bootstrap: settings -> auth -> view -> controls -> first update.
 // No timers stand in for an order (O15).
-import { CONFIG, THEMES, debugLog } from './constants.js';
+import { CONFIG, LAYERS, THEMES, debugLog } from './constants.js';
 import { t, setLanguage, getCurrentLanguage, applyStaticTexts } from './i18n.js';
 import { settingsManager } from './settings.js';
 import { initAuth, openAuthDialog } from './auth.js';
@@ -15,6 +15,18 @@ import { openHelp } from './ui/help.js';
 import { AppDialog } from './ui/dialog.js';
 import { el } from './ui/dom.js';
 import { compassPoint, displayName, fmtDateTime, fmtNumber } from './ui/format.js';
+import { loadCatalog, loadFigures } from './catalog.js';
+import { describe, hitKey, hitTitle } from './features/objectInfo.js';
+import { bodyAt, loadNight } from './features/night.js';
+import { SearchDialog, figureCentre } from './features/searchDialog.js';
+import { LayersDialog } from './features/layersDialog.js';
+import { NightDialog } from './features/nightDialog.js';
+import { EventsDialog } from './features/eventsDialog.js';
+import { SatellitesDialog, passTrack } from './features/satellitesDialog.js';
+import { Timelapse } from './features/timelapse.js';
+import { Immersive } from './features/immersive.js';
+import { LiveCompass, compassAvailable } from './features/compass.js';
+import { lang } from './skyLayers.js';
 
 const $ = (id) => document.getElementById(id);
 const SOLAR_DAY_MIN = 24 * 60;
@@ -24,9 +36,14 @@ const phone = () => matchMedia('(max-width: 767px), (max-height: 500px)').matche
 const narrow = () => matchMedia('(max-width: 767px)').matches;
 
 const state = {
-    selected: null, // { kind: 'body' | 'messier', name }
+    selected: null, // { kind, obj } as features/objectInfo.js knows it
     filters: null,
-    layers: { constellations: false, messier: false, grid: true },
+    layers: {},
+    catalog: null,
+    figures: null,
+    night: null,
+    track: null,    // a satellite's pass
+    frameTime: null, // the time the time-lapse shows
 };
 
 let view;
@@ -38,9 +55,19 @@ let locationDialog;
 let timeDialog;
 let filterDialog;
 let appearanceDialog;
+let menuDialog;
+let searchDialog;
+let layersDialog;
+let nightDialog;
+let eventsDialog;
+let satellitesDialog;
+let timelapse;
+let compass;
+let immersive;
 let updateTimer = null;
 let tickTimer = null;
 let updateDebounce = null;
+let scrubReady = false;
 
 // ----- theme and language -----
 
@@ -49,10 +76,12 @@ function applyTheme(theme) {
     root.dataset.theme = theme;
     const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#050805');
+    view?.scheduleRender(); // the canvas takes its colours from the theme
 }
 
 function applyLanguage() {
     document.documentElement.lang = getCurrentLanguage();
+    document.querySelector('meta[name="description"]')?.setAttribute('content', t('page_description'));
     applyStaticTexts(document);
     view.setLanguage(
         { north: t('north'), east: t('east'), south: t('south'), west: t('west') },
@@ -61,6 +90,9 @@ function applyLanguage() {
     updateLocationTitle();
     updateTimeDisplay();
     list.render();
+    updatePlayButton();
+    onImmersive(immersive.active);
+    immersive.render();
     refreshDetail();
     updateCounts();
     updateAuthButton();
@@ -94,6 +126,23 @@ function openAppearance() {
 
 // ----- location, time -----
 
+/** The time the sky shows (ms). */
+const skyTime = () => state.frameTime ?? settingsManager.getSkyDate().getTime();
+const timeZone = () => settingsManager.getLocation().timezone || undefined;
+const place = () => ({ location: settingsManager.getLocation(), date: skyTime(), timeZone: timeZone() });
+
+/** Bring the fixed sky to the time shown. */
+function placeSky() {
+    const { latitude, longitude } = settingsManager.getLocation();
+    view.setPlace(skyTime(), latitude, longitude);
+}
+
+/** Show the sky of a moment (ms). */
+function goTo(time) {
+    timelapse.stop();
+    setOffset((time - Date.now()) / 60000);
+}
+
 function updateLocationTitle() {
     const loc = settingsManager.getLocation();
     $('location-name').textContent = loc.name || `${loc.latitude.toFixed(2)}, ${loc.longitude.toFixed(2)}`;
@@ -101,22 +150,24 @@ function updateLocationTitle() {
 }
 
 function updateTimeDisplay() {
-    const tz = settingsManager.getLocation().timezone || undefined;
+    const date = new Date(skyTime());
     let parts;
     try {
-        parts = fmtDateTime(settingsManager.getSkyDate(), tz, { short: narrow() });
+        parts = fmtDateTime(date, timeZone(), { short: narrow() });
     } catch (_) {
-        parts = fmtDateTime(settingsManager.getSkyDate(), undefined, { short: narrow() });
+        parts = fmtDateTime(date, undefined, { short: narrow() });
     }
     $('time-date').textContent = parts.day;
     $('time-clock').textContent = parts.time;
-    const simulated = settingsManager.isSimulatedTimeEnabled();
+    immersive.setTime(date.getTime());
+    const simulated = state.frameTime !== null || settingsManager.isSimulatedTimeEnabled();
     $('time-sim').hidden = !simulated;
     // On phones the "now" button stands in for the SIM badge (layout.css).
     $('time-bar').classList.toggle('is-sim', simulated);
 }
 
 function shiftTime(deltaMinutes) {
+    timelapse.stop();
     const next = Math.max(-MAX_OFFSET_MIN, Math.min(MAX_OFFSET_MIN, settingsManager.getSimulatedOffsetMinutes() + deltaMinutes));
     setOffset(next);
 }
@@ -124,15 +175,21 @@ function shiftTime(deltaMinutes) {
 function setOffset(minutes) {
     settingsManager.setSimulatedTime(minutes);
     updateTimeDisplay();
+    if (state.track && Math.abs(skyTime() - state.track.end) > 1800000) setTrack(null);
+    placeSky();
+    refreshNight();
     requestUpdate(120);
 }
 
 async function changeLocation(loc) {
     await settingsManager.setLocation(loc.latitude, loc.longitude, loc.elevation, loc.name);
+    timelapse.stop();
     data.reset();
     view.setBodies({});
-    view.setConstellations([]);
-    view.setMessier([]);
+    setTrack(null);
+    state.night = null;
+    placeSky();
+    refreshNight();
     updateLocationTitle();
     updateTimeDisplay();
     requestUpdate();
@@ -146,16 +203,20 @@ function requestUpdate(delayMs = 0) {
         data.update({
             location: settingsManager.getLocation(),
             timeISO: settingsManager.getSimulatedTimeISO(),
-            constellations: state.layers.constellations,
-            messier: state.layers.messier,
         });
     }, delayMs);
 }
 
 function startTimers() {
     stopTimers();
-    updateTimer = setInterval(() => requestUpdate(), CONFIG.UPDATE_INTERVAL_MS);
-    tickTimer = setInterval(updateTimeDisplay, 1000);
+    updateTimer = setInterval(() => { if (state.frameTime === null) requestUpdate(); }, CONFIG.UPDATE_INTERVAL_MS);
+    let ticks = 0;
+    tickTimer = setInterval(() => {
+        if (state.frameTime !== null) return;
+        updateTimeDisplay();
+        // A satellite moves by the second, the stars by a cell in minutes.
+        if (state.track || ticks++ % 10 === 0) placeSky();
+    }, 1000);
 }
 
 function stopTimers() {
@@ -191,24 +252,113 @@ function updateCounts() {
     $('counts').textContent = [ast, com].filter(Boolean).join(' · ');
 }
 
-// ----- selection -----
+// ----- the night, for curves and the time-lapse -----
 
-function findSelected() {
-    const sel = state.selected;
-    if (!sel) return null;
-    if (sel.kind === 'messier') {
-        const obj = (data.messier || []).find((m) => m.id === sel.name);
-        return obj ? { kind: 'messier', obj: { ...obj, ...(sel.details || {}), altitude: obj.altitude, azimuth: obj.azimuth } } : null;
+async function refreshNight() {
+    const { location, date } = place();
+    try {
+        const night = await loadNight(location, date);
+        if (skyTime() < night.start || skyTime() >= night.end || settingsManager.getLocation() !== location) return;
+        state.night = night;
+        immersive.setNight(night, timeZone());
+        updateTimeDisplay();
+        refreshDetail();
+    } catch (error) {
+        console.error('Night failed:', error);
     }
-    const obj = Object.values(data.bodies || {}).find((b) => b.name === sel.name);
-    return obj ? { kind: 'body', obj } : null;
 }
 
+async function toggleTimelapse() {
+    if (timelapse.playing) {
+        timelapse.stop();
+        return;
+    }
+    const { location, date } = place();
+    let night;
+    try {
+        night = await loadNight(location, date);
+    } catch (error) {
+        console.error('Night failed:', error);
+        setError(error);
+        return;
+    }
+    setTrack(null);
+    timelapse.start({ date, night, bodies: data.bodies, sky: view.sky });
+    updatePlayButton();
+}
+
+/** The slider of the time panel moves: show that moment from the night's tracks. */
+function onScrub(time) {
+    if (timelapse.playing) timelapse.stop();
+    if (!scrubReady) {
+        timelapse.prepare({ night: state.night, bodies: data.bodies, sky: view.sky });
+        scrubReady = true;
+    }
+    timelapse.show(time);
+}
+
+function onScrubEnd(time) {
+    scrubReady = false;
+    state.frameTime = null;
+    goTo(time);
+}
+
+function onFrame(time, bodies) {
+    state.frameTime = time;
+    view.setBodies(bodies);
+    placeSky();
+    updateTimeDisplay();
+}
+
+function onTimelapseStop(time) {
+    state.frameTime = null;
+    updatePlayButton();
+    setOffset((time - Date.now()) / 60000);
+}
+
+function updatePlayButton() {
+    const btn = $('time-play');
+    btn.textContent = timelapse.playing ? '■' : '▶';
+    btn.title = t(timelapse.playing ? 'timelapse_stop' : 'timelapse_start');
+    btn.setAttribute('aria-label', btn.title);
+    btn.classList.toggle('is-active', timelapse.playing);
+}
+
+// ----- satellites -----
+
+function setTrack(track) {
+    state.track = track;
+    view.setTrack(track);
+}
+
+function showPass(pass) {
+    const track = passTrack(pass, timeZone());
+    clearSelection();
+    goTo(Date.parse(pass.start));
+    setTrack(track);
+    // A pass crosses the sky: only the planisphere shows all of it.
+    view.setView({ mode: 'planisphere', zoom: 1 });
+    persistView(view.view);
+}
+
+// ----- selection -----
+
 function refreshDetail() {
-    if (!state.selected || state.selected.choice) return;
-    const found = findSelected();
-    if (!found) return; // keep the last values until the object is back
-    detail.showObject(found.kind, found.obj, settingsManager.getLocation().timezone);
+    const sel = state.selected;
+    if (!sel || sel.choice || !view.sky) return;
+    if (sel.kind === 'body') {
+        // Keep the last values until the object is back.
+        sel.obj = Object.values(data.bodies || {}).find((b) => b.name === sel.obj.name) || sel.obj;
+    }
+    detail.showObject(describe(sel, {
+        sky: view.sky, location: settingsManager.getLocation(), timeZone: timeZone(), night: state.night, catalog: state.catalog,
+        onTime: (time) => {
+            const { kind, obj } = sel;
+            goTo(time);
+            const at = kind === 'body' ? bodyAt(state.night, obj.name, time) || obj : view.sky.toAltAz(obj.ra, obj.dec);
+            view.lookAt(at.altitude, at.azimuth);
+        },
+    }));
 }
 
 function select(hit, { reveal = false } = {}) {
@@ -216,31 +366,24 @@ function select(hit, { reveal = false } = {}) {
         clearSelection();
         return;
     }
-    const name = hit.kind === 'messier' ? hit.obj.id : hit.obj.name;
-    state.selected = { kind: hit.kind, name };
-    view.setSelected(hit.kind === 'body' ? name : null);
-    list.update({ selectedName: hit.kind === 'body' ? name : null });
-    detail.showObject(hit.kind, hit.obj, settingsManager.getLocation().timezone);
-    if (reveal && view.view.mode === 'horizon' && view.view.fov < 360 && Number.isFinite(hit.obj.azimuth)) {
-        view.setView({ centerAz: hit.obj.azimuth });
-        persistView(view.view);
+    const { kind, obj } = hit;
+    const isBody = kind === 'body';
+    state.selected = { kind, obj };
+    view.setSelected(isBody ? obj.name : null);
+    view.setMarked(isBody ? null : { ra: obj.ra, dec: obj.dec, label: hitTitle(hit) });
+    list.update({ selectedName: isBody ? obj.name : null });
+    refreshDetail();
+    if (reveal) {
+        const at = isBody ? obj : view.sky.toAltAz(obj.ra, obj.dec);
+        view.lookAt(at.altitude, at.azimuth);
     }
     if (narrow()) list.setSheet('peek');
-    if (hit.kind === 'messier') {
-        const selectedAt = state.selected;
-        data.messierDetails(name, settingsManager.getLocation(), settingsManager.getSimulatedTimeISO())
-            .then((d) => {
-                if (!d || state.selected !== selectedAt) return;
-                selectedAt.details = d;
-                refreshDetail();
-            })
-            .catch((err) => console.error('Messier details failed:', err));
-    }
 }
 
 function clearSelection() {
     state.selected = null;
     view.setSelected(null);
+    view.setMarked(null);
     list.update({ selectedName: null });
     detail.hide();
 }
@@ -252,18 +395,52 @@ function onSkyTap(hits) {
     }
     // Several objects equally near: offer a choice.
     const near = hits.filter((h) => h.d - hits[0].d < 0.5);
-    const unique = [];
-    const seen = new Set();
-    for (const h of near) {
-        const key = `${h.kind}:${h.kind === 'messier' ? h.obj.id : h.obj.name}`;
-        if (!seen.has(key)) { seen.add(key); unique.push(h); }
-    }
+    const unique = [...new Map(near.map((h) => [hitKey(h), h])).values()].slice(0, 8);
     if (unique.length > 1) {
         state.selected = { choice: true };
         detail.showChoice(unique);
     } else {
         select(unique[0]);
     }
+}
+
+/** A search result: select it, or show a constellation. */
+function pickFound({ kind, obj }) {
+    if (kind !== 'constellation') {
+        select({ kind, obj }, { reveal: true });
+        return;
+    }
+    clearSelection();
+    if (!state.layers.constellations) setLayer('constellations', true);
+    const at = figureCentre(obj, state.catalog.byHip);
+    view.setMarked({ ...at, label: obj[lang()] });
+    const { altitude, azimuth } = view.sky.toAltAz(at.ra, at.dec);
+    view.lookAt(altitude, azimuth);
+}
+
+/** From the night's list: go to the best time and select. */
+function pickOfNight(kind, obj, time) {
+    goTo(time);
+    if (kind !== 'body') {
+        select({ kind, obj }, { reveal: true });
+        return;
+    }
+    const body = Object.values(data.bodies).find((b) => b.name === obj);
+    if (!body) return;
+    // The server's answer for the new time follows; its track is known now.
+    select({ kind, obj: { ...body, ...(bodyAt(state.night, obj, time) || {}) } }, { reveal: true });
+}
+
+function pickEvent(event, time) {
+    const showerNight = event.type === 'shower' ? 23 * 3600000 : 0; // the peak is a day, show its night
+    goTo(time + showerNight);
+    if (event.type === 'shower') {
+        select({ kind: 'radiant', obj: event.shower }, { reveal: true });
+        return;
+    }
+    const name = event.bodies[0];
+    const body = Object.values(data.bodies).find((b) => b.name === name);
+    if (body) select({ kind: 'body', obj: body });
 }
 
 // ----- view controls -----
@@ -283,8 +460,8 @@ function onViewChange(v) {
     const horizon = v.mode === 'horizon';
     $('view-horizon').setAttribute('aria-selected', String(horizon));
     $('view-planisphere').setAttribute('aria-selected', String(!horizon));
-    $('zoom-label').textContent = horizon ? `${v.fov}°` : `${fmtNumber(v.zoom, v.zoom % 1 ? 1 : 0)}×`;
-    $('zoom-in').disabled = horizon ? v.fov === CONFIG.FOV_LEVELS.at(-1) : v.zoom === CONFIG.PLANISPHERE_ZOOM_LEVELS.at(-1);
+    $('zoom-label').textContent = horizon ? `${Math.round(v.fov)}°` : `${fmtNumber(v.zoom, Math.round(v.zoom * 10) % 10 ? 1 : 0)}×`;
+    $('zoom-in').disabled = horizon ? v.fov <= CONFIG.FOV_LEVELS.at(-1) : v.zoom >= CONFIG.PLANISPHERE_ZOOM_LEVELS.at(-1);
     $('zoom-out').disabled = horizon ? v.fov === CONFIG.FOV_LEVELS[0] : v.zoom === CONFIG.PLANISPHERE_ZOOM_LEVELS[0];
     $('compass').textContent = horizon
         ? `${compassPoint(v.centerAz)} ${Math.round(v.centerAz)}°`
@@ -298,17 +475,85 @@ function turnStep() {
 
 function setLayer(name, on) {
     state.layers[name] = on;
-    $(`layer-${name}`).setAttribute('aria-pressed', String(on));
+    settingsManager.setLayer(name, on);
+    $(`layer-${name}`)?.setAttribute('aria-pressed', String(on));
     view.setLayers({ [name]: on });
-    if (name === 'constellations') {
-        settingsManager.setConstellationsVisible(on);
-        if (on && !data.constellations) requestUpdate();
-    } else if (name === 'messier') {
-        settingsManager.setMessierVisible(on);
-        if (on && !data.messier) requestUpdate();
-    } else if (name === 'grid') {
-        settingsManager.setGridVisible(on);
+}
+
+async function setCulture(id) {
+    settingsManager.setCulture(id);
+    try {
+        const figures = await loadFigures(id);
+        if (settingsManager.getCulture() !== id) return;
+        state.figures = figures;
+        view.setFigures(figures);
+    } catch (error) {
+        console.error('Constellations failed:', error);
+        if (id !== 'western') setCulture('western');
     }
+}
+
+/** The fixed sky loads beside the bodies; without it the rest still works. */
+async function startCatalog() {
+    try {
+        state.catalog = await loadCatalog();
+    } catch (error) {
+        console.error('Sky catalogue failed:', error);
+        setError(error);
+        return;
+    }
+    view.setCatalog(state.catalog);
+    await setCulture(settingsManager.getCulture());
+    refreshDetail();
+}
+
+function toggleCompass() {
+    if (compass.active) {
+        compass.stop();
+        return;
+    }
+    if (view.view.mode !== 'horizon' || view.view.fov > 90) view.setView({ mode: 'horizon', fov: 90 });
+    $('live-compass').setAttribute('aria-pressed', 'true');
+    compass.start();
+}
+
+function onCompassStop(reason) {
+    $('live-compass').setAttribute('aria-pressed', 'false');
+    persistView(view.view);
+    if (reason) {
+        const dialog = new AppDialog('compass-dialog');
+        dialog.setTitle(t('live_compass'));
+        dialog.setBody(el('p', {}, t(reason)));
+        dialog.onClose = () => dialog.dialog.remove();
+        dialog.open();
+    }
+}
+
+function onImmersive(active) {
+    const btn = $('fullscreen-btn');
+    btn.textContent = active ? '✕' : '⛶';
+    btn.title = t(active ? 'fullscreen_leave' : 'fullscreen');
+    btn.setAttribute('aria-label', btn.title);
+    updateTimeDisplay();
+}
+
+const openSunpath = () => sunpath.open(settingsManager.getLocation(), settingsManager.getSkyDate());
+
+/** Phones: everything that has no room in the title bar. */
+function openMenu() {
+    if (!menuDialog) menuDialog = new AppDialog('menu-dialog');
+    menuDialog.setTitle('ASCII Sky');
+    const entry = (symbol, text, run) => el('li', {}, el('button', { type: 'button', class: 'object-row menu-row', onclick: () => { menuDialog.close(); run(); } },
+        el('span', { class: 'obj-symbol', 'aria-hidden': 'true' }, symbol), el('span', { class: 'obj-name' }, text)));
+    menuDialog.setBody(el('ul', { class: 'object-list' },
+        entry('🌙', t('tonight'), () => nightDialog.open()),
+        entry('📅', t('calendar'), () => eventsDialog.open()),
+        entry('🛰', t('satellites'), () => satellitesDialog.open()),
+        entry('☉', t('sunpath_curve'), openSunpath),
+        entry('🎨', t('appearance'), openAppearance),
+        entry('👤', updateAuthButton.user ? `${t('account')}: ${updateAuthButton.user.username}` : t('login_register'), openAuthDialog),
+        entry('?', t('help_title'), openHelp)));
+    menuDialog.open();
 }
 
 function bindControls() {
@@ -316,20 +561,30 @@ function bindControls() {
     $('appearance-btn').addEventListener('click', openAppearance);
     $('auth-btn').addEventListener('click', openAuthDialog);
     $('help-btn').addEventListener('click', openHelp);
+    $('search-btn').addEventListener('click', () => searchDialog.open());
+    $('night-btn').addEventListener('click', () => nightDialog.open());
+    $('events-btn').addEventListener('click', () => eventsDialog.open());
+    $('satellites-btn').addEventListener('click', () => satellitesDialog.open());
+    $('menu-btn').addEventListener('click', openMenu);
+    $('layers-btn').addEventListener('click', () => layersDialog.open());
+    $('time-play').addEventListener('click', toggleTimelapse);
+    $('fullscreen-btn').addEventListener('click', () => immersive.toggle());
+    $('live-compass').hidden = !compassAvailable();
+    $('live-compass').addEventListener('click', toggleCompass);
 
     $('time-day-minus').addEventListener('click', () => shiftTime(-SOLAR_DAY_MIN));
     $('time-hour-minus').addEventListener('click', () => shiftTime(-60));
     $('time-hour-plus').addEventListener('click', () => shiftTime(60));
     $('time-day-plus').addEventListener('click', () => shiftTime(SOLAR_DAY_MIN));
-    $('time-now').addEventListener('click', () => setOffset(0));
-    $('time-display').addEventListener('click', () => timeDialog.open());
+    $('time-now').addEventListener('click', () => goTo(Date.now()));
+    $('time-display').addEventListener('click', () => { timelapse.stop(); timeDialog.open(); });
 
     $('view-horizon').addEventListener('click', () => { view.setView({ mode: 'horizon' }); persistView(view.view); });
     $('view-planisphere').addEventListener('click', () => { view.setView({ mode: 'planisphere' }); persistView(view.view); });
-    for (const name of ['constellations', 'messier', 'grid']) {
+    for (const name of ['stars', 'constellations', 'messier', 'grid']) {
         $(`layer-${name}`).addEventListener('click', () => setLayer(name, !state.layers[name]));
     }
-    $('sunpath-btn').addEventListener('click', () => sunpath.open(settingsManager.getLocation(), settingsManager.getSkyDate()));
+    $('sunpath-btn').addEventListener('click', openSunpath);
     $('zoom-in').addEventListener('click', () => view.stepZoom(1));
     $('zoom-out').addEventListener('click', () => view.stepZoom(-1));
     $('turn-left').addEventListener('click', () => view.turn(-turnStep()));
@@ -341,8 +596,11 @@ function bindControls() {
         // Pause in background tabs and catch up at once when shown (O13).
         if (document.hidden) {
             stopTimers();
+            timelapse.stop();
+            compass.stop();
         } else {
             updateTimeDisplay();
+            placeSky();
             requestUpdate();
             startTimers();
         }
@@ -365,12 +623,19 @@ function onKey(e) {
         '-': () => view.stepZoom(-1),
         h: () => $('view-horizon').click(),
         p: () => $('view-planisphere').click(),
-        t: () => setOffset(0),
+        t: () => goTo(Date.now()),
+        '/': () => searchDialog.open(),
+        s: () => searchDialog.open(),
+        n: () => nightDialog.open(),
+        c: () => eventsDialog.open(),
+        l: () => layersDialog.open(),
+        ' ': toggleTimelapse,
         '[': () => shiftTime(-60),
         ']': () => shiftTime(60),
         '{': () => shiftTime(-SOLAR_DAY_MIN),
         '}': () => shiftTime(SOLAR_DAY_MIN),
-        Escape: () => clearSelection(),
+        f: () => immersive.toggle(),
+        Escape: () => { if (state.selected) clearSelection(); else if (immersive.active) immersive.leave(); },
     };
     const action = actions[e.key] || actions[e.key.toLowerCase?.()];
     if (!action) return;
@@ -396,16 +661,13 @@ async function main() {
     applyTheme(settingsManager.getTheme());
     await initAuth((user) => updateAuthButton(user));
 
-    state.layers = {
-        constellations: settingsManager.getConstellationsVisible(),
-        messier: settingsManager.getMessierVisible(),
-        grid: settingsManager.getGridVisible(),
-    };
+    state.layers = settingsManager.getLayers();
 
     view = new SkyView($('sky'), {
         onSelect: onSkyTap,
         onViewChange,
         onViewCommit: persistView,
+        onGrab: () => compass.stop(),
     });
     view.setView({
         mode: settingsManager.getViewMode(),
@@ -415,7 +677,7 @@ async function main() {
         zoom: settingsManager.getPlanisphereZoom(),
     });
     view.setLayers(state.layers);
-    for (const [name, on] of Object.entries(state.layers)) $(`layer-${name}`).setAttribute('aria-pressed', String(on));
+    for (const [name] of LAYERS) $(`layer-${name}`)?.setAttribute('aria-pressed', String(state.layers[name]));
 
     list = new ObjectList($('list-panel'), {
         onPick: (body) => select({ kind: 'body', obj: body }, { reveal: true }),
@@ -435,22 +697,46 @@ async function main() {
         requestUpdate();
     });
 
+    searchDialog = new SearchDialog({
+        source: () => ({ bodies: data.bodies, catalog: state.catalog, figures: state.figures }), sky: () => view.sky, onPick: pickFound,
+    });
+    layersDialog = new LayersDialog({
+        layers: () => state.layers, culture: () => settingsManager.getCulture(),
+        cultures: () => state.catalog?.cultures || [], onLayer: setLayer, onCulture: setCulture,
+    });
+    nightDialog = new NightDialog({ place, catalog: () => state.catalog, onPick: pickOfNight });
+    eventsDialog = new EventsDialog({ place, onPick: pickEvent });
+    satellitesDialog = new SatellitesDialog({ place, onPick: showPass });
+    timelapse = new Timelapse({ onFrame, onStop: onTimelapseStop });
+    compass = new LiveCompass({
+        onMove: ({ altitude, azimuth }) => view.setView({ centerAz: azimuth, centerAlt: altitude }), onStop: onCompassStop,
+    });
+
+    immersive = new Immersive({
+        timeBar: $('time-bar'),
+        onScrub, onScrubEnd,
+        onSpeed: (rate) => { timelapse.rate = rate; },
+        onChange: onImmersive,
+    });
+
     data = new SkyData({
         onBodies: (bodies) => {
+            if (state.frameTime !== null) return;
             view.setBodies(bodies);
             list.update({ bodies });
             refreshDetail();
             updateCounts();
         },
-        onConstellations: (c) => view.setConstellations(c),
-        onMessier: (m) => { view.setMessier(m); refreshDetail(); },
         onLoading: setLoading,
         onError: setError,
     });
 
     bindControls();
+    placeSky();
     applyLanguage();
     requestUpdate();
+    startCatalog();
+    refreshNight();
     startTimers();
     fetchFilters().then((filters) => {
         state.filters = filters;

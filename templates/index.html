@@ -6,6 +6,12 @@
     <meta name="theme-color" content="#050805">
     <meta name="description" content="ASCII Sky: der Himmel über deinem Standort als ASCII-Karte">
     <title>ASCII Sky</title>
+    <link rel="manifest" href="/static/manifest.webmanifest">
+    <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="ASCII Sky">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <script>
         // Apply the stored theme before the first paint (no flash of green).
         try {
@@ -43,14 +49,20 @@
         </button>
         <button id="time-hour-plus" class="icon-btn" type="button" data-i18n-title="help_hour_plus">›</button>
         <button id="time-day-plus" class="icon-btn" type="button" data-i18n-title="help_day_plus">»</button>
-        <button id="time-now" class="icon-btn" type="button" data-i18n-title="help_now">⟳</button>
+        <button id="time-play" class="icon-btn" type="button">▶</button>
+        <button id="time-now" class="icon-btn" type="button" data-i18n-title="help_now">⟳<span class="only-phone" data-i18n="now">Jetzt</span></button>
     </div>
 
     <div class="app-actions">
         <span id="loading" class="loading-dot" hidden data-i18n-title="loading"></span>
-        <button id="appearance-btn" class="icon-btn" type="button" data-i18n-title="appearance">🎨</button>
-        <button id="auth-btn" class="icon-btn" type="button" data-i18n-title="login_register">👤</button>
-        <button id="help-btn" class="icon-btn" type="button" data-i18n-title="help_title">?</button>
+        <button id="search-btn" class="icon-btn" type="button" data-i18n-title="search_sky">🔍</button>
+        <button id="night-btn" class="icon-btn no-phone" type="button" data-i18n-title="tonight">🌙</button>
+        <button id="events-btn" class="icon-btn no-phone" type="button" data-i18n-title="calendar">📅</button>
+        <button id="satellites-btn" class="icon-btn no-phone" type="button" data-i18n-title="satellites">🛰</button>
+        <button id="appearance-btn" class="icon-btn no-phone" type="button" data-i18n-title="appearance">🎨</button>
+        <button id="auth-btn" class="icon-btn no-phone" type="button" data-i18n-title="login_register">👤</button>
+        <button id="help-btn" class="icon-btn no-phone" type="button" data-i18n-title="help_title">?</button>
+        <button id="menu-btn" class="icon-btn only-phone" type="button" data-i18n-title="menu">☰</button>
     </div>
 </header>
 
@@ -64,8 +76,10 @@
                 <button id="view-planisphere" class="seg-btn" type="button" role="tab" aria-selected="false" data-i18n="planisphere_view">Planisphäre</button>
             </div>
             <div class="layer-toggles" role="group" data-i18n-aria="layers">
+                <button id="layers-btn" class="icon-btn" type="button" data-i18n-title="layers">▤<span data-i18n="layers">Ebenen</span></button>
+                <button id="layer-stars" class="toggle-btn" type="button" aria-pressed="true" data-i18n-title="layer_stars">•</button>
                 <button id="layer-constellations" class="toggle-btn" type="button" aria-pressed="false" data-i18n-title="constellations">✦</button>
-                <button id="layer-messier" class="toggle-btn" type="button" aria-pressed="false" data-i18n-title="messier">✧</button>
+                <button id="layer-messier" class="toggle-btn" type="button" aria-pressed="false" data-i18n-title="messier">M</button>
                 <button id="layer-grid" class="toggle-btn" type="button" aria-pressed="true" data-i18n-title="grid">⌗</button>
                 <button id="sunpath-btn" class="toggle-btn" type="button" data-i18n-title="sunpath_curve">☉</button>
             </div>
@@ -73,6 +87,7 @@
                 <button id="zoom-out" class="icon-btn" type="button" data-i18n-title="zoom_out">−</button>
                 <span id="zoom-label" class="zoom-label"></span>
                 <button id="zoom-in" class="icon-btn" type="button" data-i18n-title="zoom_in">+</button>
+                <button id="fullscreen-btn" class="icon-btn" type="button">⛶</button>
             </div>
         </div>
 
@@ -86,6 +101,7 @@
         <div class="sky-footer">
             <button id="turn-left" class="icon-btn" type="button" data-i18n-title="turn_left">◁</button>
             <span id="compass" class="compass" aria-live="polite"></span>
+            <button id="live-compass" class="toggle-btn" type="button" aria-pressed="false" hidden data-i18n-title="live_compass">◎</button>
             <button id="turn-right" class="icon-btn" type="button" data-i18n-title="turn_right">▷</button>
             <span id="counts" class="counts"></span>
         </div>

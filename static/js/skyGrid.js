@@ -132,6 +132,28 @@ export class SkyGeometry {
         return { col, row, inside };
     }
 
+    /** Direction seen at a (fractional) cell, or null beyond the sky; the inverse of projectExact. */
+    unproject(row, col) {
+        if (this.mode === 'planisphere') {
+            const dx = col - Math.floor(this.cols / 2);
+            const dy = (Math.floor(this.rows / 2) - row) * this.aspect;
+            const r = Math.hypot(dx, dy) / this.horizonRadius;
+            if (r > 2) return null;
+            const theta = Math.atan2(dx, dy) * 180 / Math.PI;
+            return { altitude: 90 - 90 * r, azimuth: wrap360(theta - this.staticRotation - this.rotation) };
+        }
+        const turn = (col - 1) / (this.cols - 2);
+        if (turn < 0 || turn > 1) return null;
+        if (this.zoomed) {
+            const altitude = this.altTop - row * this.degPerRow;
+            if (Math.abs(altitude) > 90) return null;
+            return { altitude, azimuth: wrap360(this.centerAz + (turn - 0.5) * this.fovDeg) };
+        }
+        const h = this.horizonRow;
+        const altitude = row <= h ? ((h - row) / h) * 90 : -((row - h) / (this.rows - h - 1)) * 90;
+        return { altitude, azimuth: wrap360(this.startAz + turn * 360) };
+    }
+
     /** Distance from a cell to a body's cell, in cells; horizontal wrap at 360 degrees. */
     cellDistance(a, b) {
         let dc = Math.abs(a.col - b.col);

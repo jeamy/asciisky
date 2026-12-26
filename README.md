@@ -18,12 +18,19 @@ The supported default setup is a **local, single-workstation system**: the web a
   - Accessible via ⚙️ button under "Visible Objects"
   - Filters saved per user in `user_settings.json`
   - No cache invalidation when filters change; filtering is applied in API routes and cached positions are unfiltered and reused
-- Constellation visualization with:
-  - Interactive toggle to show/hide constellations
-  - Constellation lines connecting major stars (using data from [constellationship.fab](https://github.com/Stellarium/stellarium/tree/master/skycultures/western))
-  - Constellation names in the selected language
-  - Smooth panning and zooming
-- Messier objects overlay (catalog from RASC list via SEDS [dataRASC.txt](http://www.messier.seds.org/xtra/similar/dataRASC.txt)), real-time Alt/Az with rise/set/transit, toggleable like constellations
+- The fixed sky, computed in the browser from `static/data/` (sources and licences: [SOURCES.md](static/data/SOURCES.md)):
+  - 5,000 stars drawn as characters by brightness, more of them as you zoom in, with names
+  - All 88 constellations, or those of nine other cultures (Chinese, Norse, Sami, Hawaiian, …)
+  - The Milky Way as a band of `░▒`, ecliptic, celestial equator and pole
+  - Messier objects and some 450 more galaxies, clusters and nebulae; radiants of the active meteor showers
+- **Search** for planets, stars, deep-sky objects and constellations
+- **Tonight**: darkness, cloud cover (Open-Meteo), Moon, best time for every planet, showers, best deep-sky objects
+- **Sky calendar** for a year: eclipses with local visibility, close approaches, oppositions, elongations, showers
+- **ISS, Tiangong and Hubble**: visible passes of the next five days with their path (orbits from SatNOGS or CelesTrak, renewed twice a day)
+- Altitude over the night for every object, positions of Jupiter's four bright moons
+- **Full screen** with smooth pan and zoom and a time panel (slider over the day, time-lapse through the night)
+- **Live compass** on phones: the map follows where the phone points
+- Can be added to a phone's home screen
 - Auto-updates every 60 seconds
 - Internationalization (i18n) with German as default language
 - Simulated time controls (optional): view the sky at a chosen UTC time
@@ -44,7 +51,7 @@ The supported default setup is a **local, single-workstation system**: the web a
 - Horizontal navigation with arrow controls and mouse drag panning
 - Labels for bright asteroids, comets, and constellations
 - Responsive design with mobile/tablet support
-- Desktop zoom functionality (1×, 2×, 4×) with vertical pan/scroll (desktop only, disabled on mobile devices)
+- Smooth zoom with wheel or two fingers, 360° down to 40° field of view
 - PostgreSQL database backend for efficient data storage and retrieval
 - RabbitMQ message queue with distributed compute workers (scheduled precompute and cache-miss tasks), scalable across multiple hosts; see [API Request Flow](doc/ARCHITECTURE_FLOW_API.md)
 - **Distributed duplicate-work protection**: deterministic RabbitMQ message IDs + PostgreSQL advisory locks
@@ -315,6 +322,8 @@ No build step: plain ES modules, loaded by `templates/index.html`.
   - `locationDialog.js`, `timeInputDialog.js`, `magnitudeFilterDialog.js`, `adminUsers.js` - dialogs (`<dialog>`)
   - `ui/` - DOM helpers, dialog base, formatting, list and detail panels, help
 - `static/css/` - `tokens.css` (fifteen colour themes as `:root[data-theme]` tokens), `base.css`, `layout.css`, `sky.css`, `components.css`, `themes.css` (effects of the decorative themes) (cascade layers)
+- `static/data/` - star, constellation, deep-sky and Milky Way data, written by `scripts/build_sky_data.py`
+- `api/observing.py`, `api/routes/observing.py` - `/api/night`, `/api/events`, `/api/satellites`
 
 ### Documentation
 - `doc/asteroids.md` - Asteroid position and magnitude pipeline (H–G model)
@@ -350,6 +359,8 @@ No build step: plain ES modules, loaded by `templates/index.html`.
 
 ## API Endpoints
 
+The pages load scripts, styles and data from `/assets/<version>/…` (the files of `static/`, the version is a hash of their content), so a new deployment never mixes with cached old files.
+
 All frontend calls use centralized API endpoint constants in `static/js/constants.js`.
 
 - `GET /api/celestial` — real-time snapshot for Sun, Moon, and planets (rise/set/transit cached per local day)
@@ -358,6 +369,10 @@ All frontend calls use centralized API endpoint constants in `static/js/constant
 - `GET /api/bright_asteroids` — bright asteroids with H–G magnitudes, distances and rise/set/transit times
 - `GET /api/comets` — comets using MPC data with M1/k1 magnitude model and rise/set/transit times; see `doc/comets.md`
 - `GET /api/zodiac` — zodiac and selected constellations for a location and time
+- `GET /api/messier` — Messier objects for a location and time (the page computes them itself now, like `/api/zodiac`)
+- `GET /api/night` — twilight, Moon and the bodies' tracks for the night of `time`
+- `GET /api/events` — eclipses, conjunctions, oppositions, elongations, phases and seasons of the year from `time`
+- `GET /api/satellites` — visible passes of ISS, Tiangong and Hubble in the next five days
 - `GET /api/session/location` — get current session location (if set)
 - `POST /api/session/location` — set session location; triggers background sunpath precompute
 - `GET /api/config` — exposure of magnitude limits and constellation defaults to the frontend
@@ -591,6 +606,30 @@ Bibcode:
 Preferred citation method:
 https://ui.adsabs.harvard.edu/abs/2019ascl.soft07024R
 
+
+## Data Sources
+
+The help page of the app lists the same sources. Details of the files in `static/data/`: [SOURCES.md](static/data/SOURCES.md).
+
+| Source | Used for | Licence |
+|---|---|---|
+| [NASA/JPL DE421](https://ssd.jpl.nasa.gov/planets/eph_export.html) | Positions of the Sun, Moon and planets | public domain |
+| [Skyfield](https://rhodesmill.org/skyfield/) | Computations on the server | MIT |
+| [IAU Minor Planet Center](https://www.minorplanetcenter.net/) | Orbits of asteroids and comets | free with acknowledgement |
+| [Hipparcos (ESA 1997)](https://www.cosmos.esa.int/web/hipparcos) | Star positions and magnitudes | free with attribution |
+| [IAU Catalog of Star Names](https://www.pas.rochester.edu/~emamajek/WGSN/IAU-CSN.txt) | Star names | CC BY |
+| [d3-celestial (Olaf Frohn)](https://github.com/ofrohn/d3-celestial) | Milky Way, star designations, constellation names | BSD 3-Clause |
+| [Stellarium](https://github.com/Stellarium/stellarium) | Lines of the Western constellations (`constellationship.fab`) | GPL |
+| [Stellarium Sky Cultures](https://github.com/Stellarium/stellarium-skycultures) | Constellations of nine other cultures | CC BY-SA |
+| [OpenNGC (Mattia Verga)](https://github.com/mattiaverga/OpenNGC) | Messier, NGC and IC objects | CC BY-SA 4.0 |
+| [IMO Meteor Shower Calendar](https://www.imo.net/) | Meteor showers | – |
+| [SatNOGS DB](https://db.satnogs.org/) | Orbits of ISS, Tiangong and Hubble (fetched by the server) | CC BY-SA 4.0 |
+| [CelesTrak](https://celestrak.org/) | Orbit data when SatNOGS has none | – |
+| [Open-Meteo](https://open-meteo.com/) | Cloud cover, temperature, elevation (fetched by the browser) | CC BY 4.0 |
+| [OpenStreetMap Nominatim](https://www.openstreetmap.org/copyright) | Place search (fetched by the browser) | ODbL |
+| [Jean Meeus, Astronomical Algorithms](https://en.wikipedia.org/wiki/Jean_Meeus) | Method for Jupiter's moons | – |
+
+The MIT licence of this repository covers the code; the data keeps the licences above.
 
 ## Attribution
 

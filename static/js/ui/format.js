@@ -27,7 +27,8 @@ export function locale() {
 
 export function fmtNumber(value, digits = 1) {
     return Number.isFinite(value)
-        ? value.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
+        // Adding 0 after rounding turns -0 into 0.
+        ? (Number(value.toFixed(digits)) + 0).toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
         : '—';
 }
 
@@ -59,6 +60,19 @@ export function fmtDateTime(date, timeZone, { seconds = false, short = false } =
         hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), hour12: false, ...tz,
     });
     return { day, time };
+}
+
+/** A day: "14.12.2026", ``short`` "14.12.", ``weekday`` "Mo., 14.12.". */
+export function fmtDate(date, timeZone, { short = false, weekday = false } = {}) {
+    return date.toLocaleDateString(locale(), {
+        day: '2-digit', month: '2-digit', ...(short || weekday ? {} : { year: 'numeric' }),
+        ...(weekday ? { weekday: 'short' } : {}), ...(timeZone ? { timeZone } : {}),
+    });
+}
+
+/** Hour of the day at the observer's place. */
+export function hourOf(time, timeZone) {
+    return Number(new Date(time).toLocaleTimeString('en-GB', { hour: '2-digit', hour12: false, ...(timeZone ? { timeZone } : {}) }).slice(0, 2)) % 24;
 }
 
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];

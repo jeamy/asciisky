@@ -3,9 +3,10 @@ export const API_ENDPOINTS = {
     CELESTIAL: '/api/celestial',
     BRIGHT_ASTEROIDS: '/api/bright_asteroids',
     COMETS: '/api/comets',
-    ZODIAC: '/api/zodiac',
     SUNPATH: '/api/celestial/sunpath',
-    MESSIER: '/api/messier',
+    NIGHT: '/api/night',
+    EVENTS: '/api/events',
+    SATELLITES: '/api/satellites',
     SESSION_LOCATION: '/api/session/location',
     FILTERS: '/api/filters',
     USER_SETTINGS: '/api/user/settings',
@@ -14,6 +15,7 @@ export const API_ENDPOINTS = {
     AUTH_LOGOUT: '/api/auth/logout',
     AUTH_ME: '/api/auth/me',
     ADMIN_USERS: '/api/admin/users',
+    WEATHER: 'https://api.open-meteo.com/v1/forecast',
     ELEVATION: 'https://api.open-meteo.com/v1/elevation',
     GEOCODE: 'https://nominatim.openstreetmap.org/search'
 };
@@ -78,15 +80,15 @@ export const CONFIG = {
     SKY_ROWS: 40,
     PLANISPHERE_ROTATION: 180, // 180 = south up
     // Fields of view of the horizon view (degrees of azimuth).
-    FOV_LEVELS: [360, 180, 120, 90],
-    PLANISPHERE_ZOOM_LEVELS: [1, 1.5, 2, 3],
+    FOV_LEVELS: [360, 180, 120, 90, 60, 40],
+    PLANISPHERE_ZOOM_LEVELS: [1, 1.5, 2, 3, 4],
     // Glyph size limits in px; a narrower field of view keeps glyphs readable.
     MIN_FONT_PX: 11,
+    MIN_FONT_PX_TOUCH: 13,
     MAX_FONT_PX: 18,
     LABELS: {
         BRIGHT_MINOR_PLANET_MAG_THRESHOLD: 9.0,
-        BRIGHT_COMET_MAG_THRESHOLD: 9.0,
-        MESSIER_MAG_THRESHOLD: 10.0
+        BRIGHT_COMET_MAG_THRESHOLD: 9.0
     }
 };
 
@@ -96,6 +98,19 @@ export const ASCII_ART = {
     HORIZON_END: '╮',
     SELECTED_OBJECT: '★'
 };
+
+// Layers of the sky in the order of the layers dialog: key, stored option, default.
+export const LAYERS = [
+    ['stars', 'showStars', true],
+    ['starNames', 'showStarNames', true],
+    ['constellations', 'showConstellations', false],
+    ['milkyway', 'showMilkyWay', true],
+    ['messier', 'showMessier', false],
+    ['deepsky', 'showDeepSky', false],
+    ['guides', 'showGuides', false],
+    ['radiants', 'showRadiants', true],
+    ['grid', 'showGrid', true],
+];
 
 export const THEMES = [
     'green', 'red', 'blue', 'amber', 'blood', 'christmas', 'aurora', 'eclipse',

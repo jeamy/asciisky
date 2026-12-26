@@ -2,15 +2,17 @@
 AsciiSky - ASCII Art Celestial Position Tracker
 """
 import asyncio
+import hashlib
 import os
 import secrets
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
-from starlette.responses import FileResponse, RedirectResponse
+from starlette.responses import RedirectResponse
 
 # Import routers from the new modules
 from api.routes import (
@@ -20,6 +22,7 @@ from api.routes import (
     config,
     filters,
     messier,
+    observing,
     session,
     small_bodies,
     user_settings,
@@ -70,7 +73,12 @@ async def add_static_cache_headers(request: Request, call_next):
     """Development favors immediate iteration; production revalidates static assets."""
     response = await call_next(request)
     path = request.url.path or ""
-    if path.startswith("/static/") and path.endswith((".js", ".css")):
+    if path.startswith("/assets/"):
+        # The address holds the version of the files (see _asset_version).
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable" if _production and response.status_code == 200 else "no-store"
+        )
+    elif path.startswith("/static/") and path.endswith((".js", ".css", ".json")):
         if _production:
             response.headers["Cache-Control"] = "public, max-age=300, must-revalidate"
         else:
@@ -80,12 +88,34 @@ async def add_static_cache_headers(request: Request, call_next):
 # Mount static files
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
+
+def _asset_version() -> str:
+    digest = hashlib.sha256()
+    for path in sorted(Path("static").rglob("*")):
+        if path.is_file():
+            digest.update(path.as_posix().encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+# The pages load everything from /assets/<version>/, modules import each other
+# relative to that.  So a browser never mixes files of two versions, whatever
+# it or a proxy has cached.
+ASSET_VERSION = _asset_version()
+app.mount("/assets/{version}", StaticFiles(directory="static"), name="assets")
+
+
+def _page(name: str) -> HTMLResponse:
+    html = (Path("templates") / name).read_text(encoding="utf-8")
+    return HTMLResponse(html.replace('"/static/', f'"/assets/{ASSET_VERSION}/'), headers={"Cache-Control": "no-cache"})
+
 # Include routers
 app.include_router(session.router, prefix="/api", tags=["session"])
 app.include_router(celestial.router, prefix="/api", tags=["celestial"])
 app.include_router(small_bodies.router, prefix="/api", tags=["small-bodies"])
 app.include_router(zodiac.router, prefix="/api", tags=["zodiac"])
 app.include_router(messier.router, prefix="/api", tags=["messier"])
+app.include_router(observing.router, prefix="/api", tags=["observing"])
 app.include_router(config.router, prefix="/api", tags=["config"])
 app.include_router(filters.router, prefix="/api", tags=["filters"])
 app.include_router(user_settings.router, prefix="/api", tags=["user_settings"])
@@ -95,7 +125,7 @@ app.include_router(admin_users.router, prefix="/api", tags=["admin-users"])
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 async def read_root(request: Request):
     """Render the main page."""
-    return FileResponse("templates/index.html")
+    return _page("index.html")
 
 
 def _require_admin_page(request: Request) -> dict | None:
@@ -123,7 +153,7 @@ async def admin_page(request: Request):
     if not user:
         return RedirectResponse("/", status_code=302)
 
-    return FileResponse("templates/admin.html")
+    return _page("admin.html")
 
 if __name__ == "__main__":
     import uvicorn

@@ -192,7 +192,102 @@
     .help-list dd { margin: 0; }
     .symbol-table { list-style: none; padding: 0; margin: 0 0 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; }
     .symbol-table li { display: flex; gap: 10px; }
+    .source-list { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+    .source-list a { overflow-wrap: anywhere; }
     .help-glyph { display: inline-block; min-width: 3ch; font-family: var(--font-mono); color: var(--accent); text-align: center; }
+
+    /* two-line rows, switches */
+    .two-lines { min-height: 46px; }
+    .obj-name small, .switch-row small { display: block; color: var(--fg-muted); font-size: .8rem; white-space: normal; }
+    .event-row .obj-value { font-size: .8rem; text-align: right; }
+    .menu-row { min-height: 48px; font-size: 1.05rem; grid-template-columns: 3ch minmax(0, 1fr); }
+    .switch-list { display: grid; gap: 2px; margin-bottom: 12px; }
+    .switch-row { display: grid; grid-template-columns: 3ch minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 46px; cursor: pointer; }
+    .switch {
+        appearance: none;
+        position: relative;
+        width: 44px;
+        height: 26px;
+        margin: 0;
+        border: 1px solid var(--fg-muted);
+        border-radius: 13px;
+        background: var(--bg);
+        cursor: pointer;
+        transition: background-color .15s ease;
+    }
+    .switch::before {
+        content: "";
+        position: absolute;
+        left: 3px;
+        top: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--fg-muted);
+        transition: transform .15s ease;
+    }
+    .switch:checked { background: var(--accent); border-color: var(--accent); }
+    .switch:checked::before { transform: translateX(18px); background: var(--on-accent); }
+
+    /* the night: clouds, curve, Jupiter's moons */
+    .cloud-chart { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(24px, 1fr); gap: 3px; margin: 8px 0; padding: 0 0 4px; overflow-x: auto; font: 11px var(--font-mono); text-align: center; }
+    .cloud-chart li { display: grid; gap: 2px; }
+    .cloud-value { color: var(--fg-dim); }
+    .cloud-bar { display: flex; align-items: flex-end; height: 44px; background: var(--bg); border: 1px solid var(--border); }
+    .cloud-bar span { display: block; width: 100%; background: var(--fg-muted); }
+    .altitude-curve { display: block; width: calc(100% - 16px); max-width: 420px; margin: 12px 8px 8px; font-family: var(--font-mono); }
+    .curve-bg { fill: rgb(var(--accent-rgb) / .16); }
+    .curve-dark { fill: var(--bg); opacity: .5; }
+    .curve-grid { stroke: var(--grid-line); stroke-dasharray: 2 3; }
+    .curve-horizon { stroke: var(--fg-muted); }
+    .curve-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+    .curve-now { stroke: var(--fg); stroke-dasharray: 3 2; }
+    .curve-text { fill: var(--fg-dim); font-size: 9px; }
+    .detail-best { margin: 0 8px 8px; width: calc(100% - 16px); }
+    .moons { margin: 8px; }
+    .moons pre { margin: 0 0 4px; padding: 6px 0; overflow: hidden; text-align: center; font: 9px/1.8 var(--font-mono); color: var(--accent); background: var(--bg); border: 1px solid var(--border); }
+    .moons figcaption { color: var(--fg-dim); font-size: .8rem; }
+
+    /* the time panel of the full screen */
+    .time-slider {
+        appearance: none;
+        display: block;
+        width: 100%;
+        height: 32px;
+        margin: 0;
+        background: var(--time-track, var(--time-night)) center / 100% 14px no-repeat;
+        cursor: pointer;
+        touch-action: none;
+    }
+    .time-slider::-webkit-slider-runnable-track { height: 32px; }
+    .time-slider::-webkit-slider-thumb { appearance: none; width: 12px; height: 32px; border: 2px solid var(--bg); border-radius: 6px; background: var(--accent); }
+    .time-slider::-moz-range-track { background: none; }
+    .time-slider::-moz-range-thumb { width: 10px; height: 28px; border: 2px solid var(--bg); border-radius: 6px; background: var(--accent); }
+    .time-scale { display: flex; justify-content: space-between; color: var(--fg-dim); font: 11px var(--font-mono); }
+    @media (max-height: 500px) { .time-scale { display: none; } }
+    .time-panel-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; margin-top: 6px; }
+    .time-panel-row .time-bar { margin: 0; }
+
+    .dialog-body section + section { margin-top: 16px; }
+    @media (min-width: 420px) and (max-width: 767px) {
+        .detail-panel .detail-list { grid-template-columns: auto 1fr auto 1fr; gap: 4px 10px; font-size: .9rem; }
+    }
+
+    /* phones: dialogs come up from the bottom */
+    @media (max-width: 767px) {
+        .app-dialog, .app-dialog.dialog-wide {
+            width: 100%;
+            max-width: none;
+            max-height: 88dvh;
+            margin: auto 0 0;
+            border-width: 1px 0 0;
+            border-radius: 14px 14px 0 0;
+        }
+        .dialog-body { padding: 12px 14px calc(18px + env(safe-area-inset-bottom)); }
+        .object-row { padding-inline: 4px; }
+        /* The keyboard covers the lower half: search from the top. */
+        #search-dialog { margin: 0 0 auto; border-width: 0 0 1px; border-radius: 0 0 14px 14px; max-height: 70dvh; padding-top: env(safe-area-inset-top); }
+    }
 
     /* sunpath chart */
     .sunpath-wrap { position: relative; }
