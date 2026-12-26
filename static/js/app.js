@@ -438,6 +438,7 @@ function pickEvent(event, time) {
         select({ kind: 'radiant', obj: event.shower }, { reveal: true });
         return;
     }
+    if (event.best) view.lookAt(event.altitude, event.azimuth);
     const name = event.bodies[0];
     const body = Object.values(data.bodies).find((b) => b.name === name);
     if (body) select({ kind: 'body', obj: body });

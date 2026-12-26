@@ -25,7 +25,7 @@ The supported default setup is a **local, single-workstation system**: the web a
   - Messier objects and some 450 more galaxies, clusters and nebulae; radiants of the active meteor showers
 - **Search** for planets, stars, deep-sky objects and constellations
 - **Tonight**: darkness, cloud cover (Open-Meteo), Moon, best time for every planet, showers, best deep-sky objects
-- **Sky calendar** for a year: eclipses with local visibility, close approaches, oppositions, elongations, showers
+- **Sky calendar** for a year: eclipses and close approaches with their visibility at your location, oppositions, elongations, showers
 - **ISS, Tiangong and Hubble**: visible passes of the next five days with their path (orbits from SatNOGS or CelesTrak, renewed twice a day)
 - Altitude over the night for every object, positions of Jupiter's four bright moons
 - **Full screen** with smooth pan and zoom and a time panel (slider over the day, time-lapse through the night)

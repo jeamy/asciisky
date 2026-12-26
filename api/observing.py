@@ -156,8 +156,8 @@ def compute_events(lat: float, lon: float, elevation: float, dt_utc: datetime) -
     lat, lon, elevation = _location_key(lat, lon, elevation)
     day = dt_utc.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     common = _event_cache.get(day, lambda: _common_events(day))
-    local = _solar_cache.get((lat, lon, elevation, day), lambda: _local_eclipses(lat, lon, elevation, common))
-    events = [e for e in common if e["type"] != "lunar_eclipse"] + local
+    local = _solar_cache.get((lat, lon, elevation, day), lambda: _local_events(lat, lon, elevation, common))
+    events = [e for e in common if e["type"] not in ("lunar_eclipse", "conjunction")] + local
     return {"start": _iso(day), "days": EVENT_DAYS, "events": sorted(events, key=lambda e: e["time"])}
 
 
@@ -202,13 +202,52 @@ def _side_of_sun(name: str, t) -> str:
     return "evening" if (planet.degrees - sun.degrees) % 360 < 180 else "morning"
 
 
-def _local_eclipses(lat, lon, elevation, common) -> list[dict]:
-    """Lunar eclipses with their visibility, and the solar eclipses seen from here."""
+# A close approach counts as seen from here with both bodies this high and the Sun this low.
+MEETING_MIN_ALTITUDE = 5.0
+MEETING_SUN_ALTITUDE = -6.0
+MEETING_MAX_ANGLE = 6.0  # the Moon has moved on when night falls late
+MEETING_STEP_MINUTES = 10
+
+
+def _meeting_from_here(observer, event: dict, middle: datetime) -> dict:
+    """When a close approach shows at this place, within a day of the closest moment.
+
+    The best moment weighs a small distance against a low altitude: near the
+    horizon a tenth of a degree closer is worth less than a clear view.
+    """
+    steps = 24 * 60 // MEETING_STEP_MINUTES
+    moments = [middle + timedelta(minutes=MEETING_STEP_MINUTES * i) for i in range(-steps, steps + 1)]
+    at = observer.at(ts.from_datetimes(moments))
+    a, b = (at.observe(CELESTIAL_BODIES[name]).apparent() for name in event["bodies"])
+    alt_a, az_a, _ = a.altaz()
+    altitude = np.minimum(alt_a.degrees, b.altaz()[0].degrees)
+    angle = a.separation_from(b).degrees
+    dark = at.observe(eph["sun"]).apparent().altaz()[0].degrees < MEETING_SUN_ALTITUDE
+    seen = dark & (altitude >= MEETING_MIN_ALTITUDE) & (angle <= MEETING_MAX_ANGLE)
+    if not seen.any():
+        return {**event, "visible": False}
+    cost = np.where(seen, angle + 0.05 * np.clip(25 - altitude, 0, None), np.inf)
+    best = int(np.argmin(cost))
+    first = last = best
+    while first > 0 and seen[first - 1]:
+        first -= 1
+    while last < len(seen) - 1 and seen[last + 1]:
+        last += 1
+    return {
+        **event, "visible": True, "best": _iso(moments[best]), "begin": _iso(moments[first]), "finish": _iso(moments[last]),
+        "best_angle": round(float(angle[best]), 1), "altitude": round(float(altitude[best])), "azimuth": round(float(az_a.degrees[best])),
+    }
+
+
+def _local_events(lat, lon, elevation, common) -> list[dict]:
+    """What depends on the place: close approaches, lunar eclipses and the solar eclipses seen from here."""
     observer = eph["earth"] + wgs84.latlon(lat, lon, elevation_m=elevation)
     out = []
     for event in common:
         middle = datetime.fromisoformat(event["time"].replace("Z", "+00:00"))
-        if event["type"] == "lunar_eclipse":
+        if event["type"] == "conjunction":
+            out.append(_meeting_from_here(observer, event, middle))
+        elif event["type"] == "lunar_eclipse":
             alt, _, _ = observer.at(ts.from_datetime(middle)).observe(eph["moon"]).apparent().altaz()
             out.append({**event, "visible": bool(alt.degrees > 0), "altitude": round(float(alt.degrees))})
         elif event["type"] == "new_moon":

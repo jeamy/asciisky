@@ -55,6 +55,26 @@ def test_events_of_2027():
     assert len(days("full_moon")) in (12, 13)
 
 
+def test_close_approaches_as_seen_from_here():
+    events = observing.compute_events(*VIENNA, utc(2027, 1, 1))["events"]
+    meetings = [e for e in events if e["type"] == "conjunction"]
+    assert meetings and all("visible" in e for e in meetings)
+    assert any(e["visible"] for e in meetings)
+    observer = eph["earth"] + wgs84.latlon(*VIENNA[:2], elevation_m=VIENNA[2])
+    for e in meetings:
+        if not e["visible"]:
+            assert "best" not in e
+            continue
+        assert e["begin"] <= e["best"] <= e["finish"]
+        when = datetime.fromisoformat(e["best"].replace("Z", "+00:00"))
+        assert abs(when - datetime.fromisoformat(e["time"].replace("Z", "+00:00"))) <= timedelta(days=1)
+        at = observer.at(ts.from_datetime(when))
+        a, b = (at.observe(observing.CELESTIAL_BODIES[n]).apparent() for n in e["bodies"])
+        assert a.separation_from(b).degrees == pytest.approx(e["best_angle"], abs=0.06)
+        assert min(a.altaz()[0].degrees, b.altaz()[0].degrees) >= 4.9
+        assert at.observe(eph["sun"]).apparent().altaz()[0].degrees < -5.9
+
+
 TLE = [
     "ISS (ZARYA)",
     "1 25544U 98067A   26359.70258256  .00006352  00000+0  11918-3 0  9998",

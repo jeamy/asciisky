@@ -6,14 +6,23 @@ import { lang } from '../skyLayers.js';
 import { SHOWERS, nextPeak } from '../showers.js';
 import { el } from '../ui/dom.js';
 import { AppDialog, statusLine } from '../ui/dialog.js';
-import { displayName, fmtClock, fmtDate, fmtNumber, locale } from '../ui/format.js';
+import { compassPoint, displayName, fmtClock, fmtDate, fmtNumber, locale } from '../ui/format.js';
 
 const PHASES = new Set(['new_moon', 'first_quarter', 'full_moon', 'last_quarter']);
 
-function text(event) {
-    const [a, b] = event.bodies.map(displayName);
+/** The moment an event is shown at: a close approach when it looks best from here. */
+const shownAt = (event) => Date.parse(event.best || event.time);
+
+function meetingText(event, zone) {
+    if (!event.visible) return `${t('event_conjunction')}, ${fmtNumber(event.angle)}° · ${t('event_not_visible')}`;
+    const clock = (iso) => fmtClock(iso, zone).slice(0, 5);
+    return `${fmtNumber(event.best_angle)}° ${t('event_apart')} · ${event.altitude}° ${t('event_high_in')} ${compassPoint(event.azimuth)} · ${t('event_seen')} ${[...new Set([clock(event.begin), clock(event.finish)])].join('–')}`;
+}
+
+function text(event, zone) {
+    const [a, b] = event.bodies.map((name) => displayName(name));
     switch (event.type) {
-        case 'conjunction': return [`${GRID_SYMBOLS[event.bodies[0]]}${GRID_SYMBOLS[event.bodies[1]]}`, `${a} – ${b}`, `${t('event_conjunction')}, ${fmtNumber(event.angle)}°`];
+        case 'conjunction': return [`${GRID_SYMBOLS[event.bodies[0]]}${GRID_SYMBOLS[event.bodies[1]]}`, `${a} – ${b}`, meetingText(event, zone)];
         case 'opposition': return [GRID_SYMBOLS[event.bodies[0]], `${a}: ${t('event_opposition')}`, t('event_opposition_desc')];
         case 'elongation': return [GRID_SYMBOLS[event.bodies[0]], `${a}: ${t('event_elongation')}`, `${fmtNumber(event.angle)}° · ${t(`event_${event.side}`)}`];
         case 'lunar_eclipse': return ['☾', t(`lunar_eclipse_${event.kind}`), event.visible ? t('event_visible') : t('event_not_visible')];
@@ -43,7 +52,7 @@ export class EventsDialog {
             // Always the year from today, whatever time the sky shows.
             const raw = await getJson(`${API_ENDPOINTS.EVENTS}?${query(location)}`);
             const showers = SHOWERS.map((shower) => ({ type: 'shower', shower, bodies: [], time: nextPeak(shower, new Date()).toISOString() }));
-            this.events = [...raw.events, ...showers].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+            this.events = [...raw.events, ...showers].sort((a, b) => shownAt(a) - shownAt(b));
         } catch (error) {
             console.error('Events failed:', error);
             status.textContent = t('data_failed');
@@ -60,7 +69,7 @@ export class EventsDialog {
         let list = null;
         for (const event of this.events) {
             if (PHASES.has(event.type) && !this.phases) continue;
-            const date = new Date(event.time);
+            const date = new Date(shownAt(event));
             const zone = event.type === 'shower' ? 'UTC' : this.timeZone;
             const name = date.toLocaleDateString(locale(), { month: 'long', year: 'numeric', ...(zone ? { timeZone: zone } : {}) });
             if (name !== month) {
@@ -68,8 +77,8 @@ export class EventsDialog {
                 list = el('ul', { class: 'object-list' });
                 nodes.push(el('h3', {}, name), list);
             }
-            const [symbol, title, sub] = text(event);
-            const when = event.type === 'shower' ? '' : ` ${fmtClock(event.time, zone)}`;
+            const [symbol, title, sub] = text(event, zone);
+            const when = event.type === 'shower' ? '' : ` ${fmtClock(date.toISOString(), zone)}`;
             list.append(el('li', {}, el('button', {
                 type: 'button', class: `object-row two-lines event-row${event.visible === false ? ' below' : ''}`,
                 onclick: () => { this.dialog.close(); this.o.onPick(event, date.getTime()); },
