@@ -15,6 +15,8 @@ const ZOOMS = CONFIG.PLANISPHERE_ZOOM_LEVELS; // [1, 1.5, 2, 3]
 const HORIZON_ROWS = CONFIG.SKY_ROWS;
 const HORIZON_COLS = CONFIG.SKY_COLS;
 const TAP_SLOP_PX = 6;
+const TWIST_SLOP_DEG = 5; // two fingers turn the planisphere only on purpose
+const ALMOST_WHOLE = 1.15; // a planisphere zoomed less than this goes back to 1
 // Glyphs drawn as fixed one-cell boxes, so a symbol from a fallback font can
 // never shift the rest of its row.  Box drawing (U+2500..257F) stays text.
 const SYMBOL_RE = /[←-⓿▀-⯿]/;
@@ -163,7 +165,39 @@ export class SkyView {
 
     _commitSoon() {
         clearTimeout(this._commitTimer);
-        this._commitTimer = setTimeout(() => this._commit(), 250);
+        this._commitTimer = setTimeout(() => {
+            if (!this._pointers.size) this._settle();
+            this._commit();
+        }, 250);
+    }
+
+    /** Barely zoomed looks like the whole planisphere: then one finger must turn it, not move it. */
+    _settle() {
+        const v = this.view;
+        if (v.mode === 'planisphere' && v.zoom > 1 && v.zoom < ALMOST_WHOLE) this.setView({ zoom: 1 });
+    }
+
+    /** Two fingers turning: the planisphere follows, around the point between them. */
+    _followTwist(g, middle) {
+        const v = this.view;
+        if (v.mode !== 'planisphere') return;
+        const angle = this._pinchAngle();
+        const delta = wrap360(angle - g.twist + 180) - 180;
+        if (!g.twisting && Math.abs(delta) < TWIST_SLOP_DEG) return;
+        g.twist = angle;
+        if (!g.twisting) {
+            g.twisting = true; // from here on, without a jump by the slop
+            return;
+        }
+        const box = this.host.getBoundingClientRect();
+        const [mx, my] = [middle.x - (box.left + box.width / 2), middle.y - (box.top + box.height / 2)];
+        const [s, c] = [Math.sin(delta * Math.PI / 180), Math.cos(delta * Math.PI / 180)];
+        const [dx, dy] = [v.panX - mx, v.panY - my];
+        this.setView({
+            rotation: v.rotation + delta,
+            ...(v.zoom > 1 ? this._clampPan(mx + dx * c - dy * s, my + dx * s + dy * c) : {}),
+        });
+        this._commitSoon();
     }
 
     /** Turn the view: azimuth (horizon) or rotation (planisphere) in degrees. */
@@ -409,7 +443,7 @@ export class SkyView {
                 angle: this._angleAt(e.clientX, e.clientY),
             };
         } else if (this._pointers.size === 2) {
-            this._gesture = { pinch: this._pinchDistance(), moved: true };
+            this._gesture = { pinch: this._pinchDistance(), twist: this._pinchAngle(), moved: true };
         }
     }
 
@@ -424,6 +458,7 @@ export class SkyView {
             const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
             if (g.middle) this._pan(middle.x - g.middle.x, middle.y - g.middle.y);
             g.middle = middle;
+            this._followTwist(g, middle);
             // Out of the full circle only with a clear gesture.
             const threshold = this.view.mode === 'horizon' && this.view.fov > 200 ? 1.2 : 1.01;
             const f = d / g.pinch;
@@ -441,6 +476,11 @@ export class SkyView {
             this.setView(this._clampPan(v.panX + dx, v.panY + dy));
         } else if (v.mode === 'planisphere') {
             const a = this._angleAt(e.clientX, e.clientY);
+            if (this._nearCentre(e.clientX, e.clientY)) {
+                // Close to the centre a tiny move is a huge angle.
+                g.angle = a;
+                return;
+            }
             let delta = a - g.angle;
             if (delta > 180) delta -= 360;
             if (delta < -180) delta += 360;
@@ -470,6 +510,8 @@ export class SkyView {
         if (this._pointers.size > 0) {
             // One finger of a pinch lifted: no tap, no drag until all are up.
             if (g) g.pinch = null;
+            this._settle();
+            this._commit();
             this._gesture = null;
             return;
         }
@@ -505,6 +547,16 @@ export class SkyView {
     _angleAt(x, y) {
         const r = this.stage.getBoundingClientRect();
         return Math.atan2(y - (r.top + r.height / 2), x - (r.left + r.width / 2)) * 180 / Math.PI;
+    }
+
+    _nearCentre(x, y) {
+        const r = this.stage.getBoundingClientRect();
+        return Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) < 20;
+    }
+
+    _pinchAngle() {
+        const [a, b] = [...this._pointers.values()];
+        return a && b ? Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI : 0;
     }
 
     _pinchDistance() {

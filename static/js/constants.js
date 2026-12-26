@@ -108,7 +108,7 @@ export const LAYERS = [
     ['milkyway', 'showMilkyWay', true],
     ['messier', 'showMessier', true],
     ['deepsky', 'showDeepSky', false],
-    ['guides', 'showGuides', false],
+    ['guides', 'showGuides', true],
     ['radiants', 'showRadiants', true],
     ['grid', 'showGrid', true],
 ];
