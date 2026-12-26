@@ -238,7 +238,7 @@ SATELLITES = {25544: "ISS", 48274: "Tiangong", 20580: "Hubble"}
 SATNOGS_URL = "https://db.satnogs.org/api/tle/?norad_cat_id={}&format=json"
 CELESTRAK_URL = "https://celestrak.org/NORAD/elements/gp.php?CATNR={}&FORMAT=tle"
 TLE_MAX_AGE = 12 * 3600  # both ask for few requests; the orbits stay good for days
-TLE_RETRY = 1800
+TLE_RETRY = 2 * 3600  # after a failure; CelesTrak allows one download in two hours
 TLE_USABLE_DAYS = 10
 PASS_DAYS = 5
 PASS_MIN_ALTITUDE = 10.0
