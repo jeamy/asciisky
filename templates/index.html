@@ -10,7 +10,7 @@
         // Apply the stored theme before the first paint (no flash of green).
         try {
             var s = JSON.parse(localStorage.getItem('asciisky_settings') || 'null');
-            if (s && ['green', 'red', 'blue', 'amber', 'blood'].indexOf(s.theme) >= 0) document.documentElement.dataset.theme = s.theme;
+            if (s && ['green', 'red', 'blue', 'amber', 'blood', 'christmas', 'aurora', 'eclipse', 'starchart', 'twilight', 'crt', 'mission', 'synthwave', 'halloween', 'contrast'].indexOf(s.theme) >= 0) document.documentElement.dataset.theme = s.theme;
             if (s && (s.language === 'de' || s.language === 'en')) document.documentElement.lang = s.language;
         } catch (e) { /* storage unavailable */ }
     </script>
@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="/static/css/layout.css">
     <link rel="stylesheet" href="/static/css/sky.css">
     <link rel="stylesheet" href="/static/css/components.css">
+    <link rel="stylesheet" href="/static/css/themes.css">
 </head>
 <body>
 <a class="skip-link" href="#sky" data-i18n="skip_to_sky">Zum Himmel</a>

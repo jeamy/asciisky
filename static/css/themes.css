@@ -1,0 +1,221 @@
+/*
+ * Effects of the decorative themes; their colours are tokens (tokens.css).
+ * They lie behind the sky (z-index -1 in the viewport, 0 in the stage) and take
+ * no clicks.  With reduced motion base.css stops every animation.
+ */
+@property --sky-top { syntax: "<color>"; inherits: true; initial-value: #03050f; }
+@property --sky-low { syntax: "<color>"; inherits: true; initial-value: #060a1c; }
+
+@layer themes {
+    .sky-viewport { isolation: isolate; }
+
+    .swatch[data-swatch="christmas"] .swatch-dot { background: linear-gradient(135deg, #1d7a45 50%, #d8343a 50%); }
+    .swatch[data-swatch="aurora"] .swatch-dot { background: linear-gradient(160deg, #7a5cff, #4dffc3 60%, #07203a); }
+    .swatch[data-swatch="eclipse"] .swatch-dot { background: #000; box-shadow: 0 0 0 1px #fff, 0 0 7px 2px #f3e3b3; }
+    .swatch[data-swatch="starchart"] .swatch-dot { background: #efe3c6; box-shadow: inset 0 0 0 2px #7a2e12; }
+    .swatch[data-swatch="twilight"] .swatch-dot { background: linear-gradient(#1f3a78, #7a4a80 55%, #ff9a50); }
+    .swatch[data-swatch="crt"] .swatch-dot { background: repeating-linear-gradient(#5dff8f 0 2px, #0a4020 2px 4px); }
+    .swatch[data-swatch="mission"] .swatch-dot { background: linear-gradient(90deg, #6d8d9a 50%, #ff9d42 50%); }
+    .swatch[data-swatch="synthwave"] .swatch-dot { background: linear-gradient(#ff6ad5, #7a3cff 55%, #35e6ff); }
+    .swatch[data-swatch="halloween"] .swatch-dot { background: linear-gradient(135deg, #ff9426 50%, #7a3cb0 50%); }
+    .swatch[data-swatch="contrast"] .swatch-dot { background: linear-gradient(90deg, #fff 50%, #000 50%); box-shadow: 0 0 0 1px #888; }
+
+    /* ----- shared shapes ----- */
+    :root:is([data-theme="christmas"], [data-theme="starchart"], [data-theme="mission"]) .sky-viewport::before,
+    :root:is([data-theme="christmas"], [data-theme="starchart"], [data-theme="mission"]) .sky-viewport::after,
+    :root:is([data-theme="christmas"], [data-theme="aurora"], [data-theme="twilight"], [data-theme="synthwave"], [data-theme="halloween"])
+        .sky-viewport[data-mode="horizon"] .sky-stage::before {
+        content: "";
+        position: absolute;
+        pointer-events: none;
+    }
+    :root:is([data-theme="christmas"], [data-theme="starchart"], [data-theme="mission"]) .sky-viewport::before,
+    :root:is([data-theme="christmas"], [data-theme="starchart"], [data-theme="mission"]) .sky-viewport::after { z-index: -1; }
+
+    /* A disc or picture in place of the Sun's or Moon's glyph; the cell keeps its width. */
+    :root[data-theme="eclipse"] .sky-text .g-sun,
+    :root[data-theme="halloween"] .sky-text .g-moon { position: relative; color: transparent; text-shadow: none; }
+    :root[data-theme="eclipse"] .sky-text .g-sun::before,
+    :root[data-theme="halloween"] .sky-text .g-moon::before {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+    }
+
+    /* ----- Christmas: snow, a snowy horizon, the star of Bethlehem -----
+       The flakes are dots: '*' means several minor bodies in one cell. */
+    :root[data-theme="christmas"] .sky-viewport::before,
+    :root[data-theme="christmas"] .sky-viewport::after {
+        inset: -320px -160px 0;
+        opacity: .38;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='320' fill='%23fff' font-family='monospace' font-size='15'%3E%3Ctext x='12' y='40'%3E•%3C/text%3E%3Ctext x='96' y='88'%3E·%3C/text%3E%3Ctext x='52' y='150'%3E·%3C/text%3E%3Ctext x='128' y='196'%3E•%3C/text%3E%3Ctext x='24' y='246'%3E·%3C/text%3E%3Ctext x='84' y='300'%3E•%3C/text%3E%3C/svg%3E");
+        animation: snow-fall 26s linear infinite;
+    }
+    :root[data-theme="christmas"] .sky-viewport::after {
+        opacity: .2;
+        background-position: 70px 130px;
+        animation: snow-drift 44s linear infinite;
+    }
+    @keyframes snow-fall { to { transform: translateY(320px); } }
+    @keyframes snow-drift { to { transform: translate(160px, 320px); } }
+    :root[data-theme="christmas"] .sky-viewport[data-mode="horizon"] .sky-stage::before {
+        inset-inline: 0;
+        top: var(--horizon-y, 50%);
+        height: 2.2em;
+        background: linear-gradient(rgb(255 255 255 / .3), transparent);
+        border-radius: 50% 50% 0 0 / 5px 5px 0 0;
+    }
+    :root[data-theme="christmas"] .app-bar {
+        border-bottom: 3px solid;
+        border-image: repeating-linear-gradient(115deg, #c8323a 0 10px, #f4efe2 10px 20px) 3;
+    }
+    :root[data-theme="christmas"] .sky-text .g-selected {
+        color: #fff3c4;
+        text-shadow: 0 0 4px #fff, 0 0 12px #ffd166, 0 -9px 12px #ffd166, 0 14px 12px #ffd166, 0 26px 16px rgb(255 209 102 / .7);
+    }
+
+    /* ----- Aurora: curtains above the horizon ----- */
+    :root[data-theme="aurora"] .sky-viewport {
+        background:
+            radial-gradient(ellipse at 30% 20%, rgb(120 80 255 / .16), transparent 60%),
+            radial-gradient(ellipse at 70% 55%, rgb(40 220 170 / .12), transparent 60%);
+    }
+    :root[data-theme="aurora"] .sky-viewport[data-mode="horizon"] .sky-stage::before {
+        inset-inline: -12%;
+        top: calc(var(--horizon-y, 50%) - 17em);
+        height: 17em;
+        background:
+            repeating-linear-gradient(96deg, transparent 0 28px, rgb(77 255 195 / .28) 60px, transparent 96px 150px),
+            repeating-linear-gradient(84deg, transparent 0 60px, rgb(150 100 255 / .26) 110px, transparent 170px 230px);
+        filter: blur(9px);
+        -webkit-mask-image: linear-gradient(transparent, #000 65%, transparent);
+        mask-image: linear-gradient(transparent, #000 65%, transparent);
+        transform-origin: 50% 100%;
+        animation: aurora-sway 19s ease-in-out infinite alternate;
+    }
+    @keyframes aurora-sway {
+        from { transform: translateX(-3%) skewX(-7deg); opacity: .6; }
+        50% { opacity: 1; }
+        to { transform: translateX(3%) skewX(8deg) scaleY(1.12); opacity: .7; }
+    }
+
+    /* ----- Eclipse: the Sun is a black disc with a corona ----- */
+    :root[data-theme="eclipse"] .sky-viewport {
+        background: radial-gradient(ellipse at 50% 45%, rgb(243 227 179 / .07), transparent 65%);
+    }
+    :root[data-theme="eclipse"] .sky-text .g-sun::before {
+        content: "";
+        width: 1.25em;
+        height: 1.25em;
+        border-radius: 50%;
+        background: #000;
+        box-shadow: 0 0 2px 1px #fff, 0 0 10px 3px #f3e3b3, 0 0 34px 10px rgb(243 227 179 / .4);
+        animation: corona 7s ease-in-out infinite alternate;
+    }
+    @keyframes corona {
+        to { box-shadow: 0 0 3px 1px #fff, 0 0 14px 5px #f3e3b3, 0 0 46px 15px rgb(243 227 179 / .32); }
+    }
+
+    /* ----- Star chart: parchment, a double frame, italic names ----- */
+    :root[data-theme="starchart"] .sky-viewport {
+        background:
+            radial-gradient(ellipse at 50% 50%, transparent 50%, rgb(120 80 30 / .28) 115%),
+            radial-gradient(circle at 18% 28%, rgb(140 95 40 / .12), transparent 28%),
+            radial-gradient(circle at 80% 72%, rgb(140 95 40 / .1), transparent 32%);
+    }
+    :root[data-theme="starchart"] .sky-viewport::after { inset: 1px; border: 3px double var(--accent); opacity: .6; }
+    :root[data-theme="starchart"] .sky-text { text-shadow: none; }
+    :root[data-theme="starchart"] .sky-text .g-selected { color: var(--danger); text-shadow: none; }
+    :root[data-theme="starchart"] :is(.sky-label, .con-label, .app-name) { font-family: Georgia, "Times New Roman", "DejaVu Serif", serif; font-style: italic; }
+    :root[data-theme="starchart"] .con-label { font-size: 13px; }
+
+    /* ----- Twilight: colours of the sky from the Sun's altitude ----- */
+    :root[data-theme="twilight"] .sky-viewport {
+        background: radial-gradient(circle at 50% 50%, var(--sky-top), var(--sky-low) 75%);
+        transition: --sky-top 1.2s ease, --sky-low 1.2s ease;
+    }
+    :root[data-theme="twilight"] .sky-viewport[data-mode="horizon"] { background: #070a12; }
+    :root[data-theme="twilight"] .sky-viewport[data-mode="horizon"] .sky-stage::before {
+        inset-inline: -100vw;
+        top: calc(var(--horizon-y, 50%) - 300vh);
+        height: 300vh;
+        background: linear-gradient(to top, var(--sky-low), var(--sky-top) 45vh);
+    }
+
+    /* ----- CRT: scan lines over the page; the flicker is slow and faint ----- */
+    :root[data-theme="crt"] body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 90;
+        pointer-events: none;
+        background:
+            repeating-linear-gradient(rgb(0 0 0 / .26) 0 1px, transparent 1px 3px),
+            radial-gradient(ellipse at center, transparent 62%, rgb(0 0 0 / .42) 100%);
+        animation: crt-flicker 6s ease-in-out infinite;
+    }
+    :root[data-theme="crt"] .seg-btn { font-size: .82rem; }
+    @keyframes crt-flicker { 0%, 100% { opacity: 1; } 35% { opacity: .9; } 60% { opacity: .97; } 80% { opacity: .88; } }
+
+    /* ----- Mission control: a plotting board ----- */
+    :root[data-theme="mission"] .sky-viewport { background: #10181c; }
+    :root[data-theme="mission"] .sky-viewport::before {
+        inset: 0;
+        background:
+            repeating-linear-gradient(90deg, rgb(127 196 221 / .1) 0 1px, transparent 1px 48px),
+            repeating-linear-gradient(rgb(127 196 221 / .1) 0 1px, transparent 1px 48px);
+    }
+    :root[data-theme="mission"] .sky-viewport::after { inset: 6px; border: 1px solid var(--border); border-radius: 14px; }
+    :root[data-theme="mission"] :is(.app-name, .panel-title, .dialog-title) { text-transform: uppercase; letter-spacing: .09em; }
+    :root[data-theme="mission"] .time-display { color: var(--accent); }
+
+    /* ----- Synthwave: a neon grid runs from the horizon ----- */
+    :root[data-theme="synthwave"] .sky-viewport {
+        background: linear-gradient(#0d0420, #2a0b4d 55%, #160632);
+    }
+    :root[data-theme="synthwave"] .sky-viewport[data-mode="horizon"] .sky-stage::before {
+        inset-inline: -40%;
+        top: var(--horizon-y, 50%);
+        height: 100vh;
+        background:
+            repeating-linear-gradient(90deg, rgb(255 106 213 / .42) 0 1px, transparent 1px 44px),
+            repeating-linear-gradient(rgb(53 230 255 / .42) 0 1px, transparent 1px 44px);
+        transform: perspective(260px) rotateX(58deg);
+        transform-origin: 50% 0;
+        -webkit-mask-image: linear-gradient(#000, transparent 75%);
+        mask-image: linear-gradient(#000, transparent 75%);
+        animation: neon-run 5s linear infinite;
+    }
+    @keyframes neon-run { to { background-position: 0 0, 0 44px; } }
+
+    /* ----- Halloween: a pumpkin moon, violet fog ----- */
+    :root[data-theme="halloween"] .sky-viewport {
+        background: radial-gradient(ellipse at 50% 30%, rgb(255 148 38 / .09), transparent 60%);
+    }
+    :root[data-theme="halloween"] .sky-viewport[data-mode="horizon"] .sky-stage::before {
+        inset-inline: -15%;
+        top: calc(var(--horizon-y, 50%) - 3.5em);
+        height: 8em;
+        background:
+            radial-gradient(ellipse at 25% 55%, rgb(150 80 220 / .38), transparent 45%),
+            radial-gradient(ellipse at 72% 45%, rgb(130 60 200 / .34), transparent 48%);
+        animation: fog 24s ease-in-out infinite alternate;
+    }
+    @keyframes fog { from { transform: translateX(-5%); } to { transform: translateX(5%); } }
+    :root[data-theme="halloween"] .sky-text .g-moon::before {
+        content: "🎃";
+        color: #fff;
+        font-size: 1.7em;
+        line-height: 1;
+        font-variant-emoji: emoji;
+        filter: drop-shadow(0 0 7px #ff9426);
+    }
+
+    /* ----- High contrast: states by inversion, not by shade ----- */
+    :root[data-theme="contrast"] .sky-viewport { background: #000; }
+    :root[data-theme="contrast"] .sky-text { font-weight: 700; }
+    :root[data-theme="contrast"] :is(.toggle-btn, .seg-btn, .object-row, .swatch):is([aria-pressed="true"], [aria-selected="true"]),
+    :root[data-theme="contrast"] .icon-btn.is-active { background: #fff; color: #000; }
+    :root[data-theme="contrast"] .object-row[aria-pressed="true"] * { color: #000; }
+}

@@ -3,6 +3,7 @@
 // gestures use Pointer Events for mouse, pen and touch alike.
 import { CONFIG, ASCII_ART, GRID_SYMBOLS } from './constants.js';
 import { SkyGeometry, buildSkyGrid } from './skyGrid.js';
+import { daylightColors } from './daylight.js';
 import { drawGrid, drawConstellations, drawMessier } from './overlays.js';
 import { el, svgEl } from './ui/dom.js';
 
@@ -15,6 +16,13 @@ const PINCH_STEP = 1.3;
 // Glyphs drawn as fixed one-cell boxes, so a symbol from a fallback font can
 // never shift the rest of its row.  Box drawing (U+2500..257F) stays text.
 const SYMBOL_RE = /[←-⓿▀-⯿]/;
+
+// Cells the themes style on their own.
+const CELL_CLASSES = {
+    [ASCII_ART.SELECTED_OBJECT]: 'g g-selected',
+    [GRID_SYMBOLS.moon]: 'g g-moon',
+    [GRID_SYMBOLS.sun]: 'g g-sun',
+};
 
 const wrap360 = (deg) => ((deg % 360) + 360) % 360;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -211,6 +219,9 @@ export class SkyView {
         this.stage.style.transform = v.mode === 'planisphere' && v.zoom !== 1
             ? `translate(${v.panX}px, ${v.panY}px) scale(${v.zoom})` : '';
         this.host.dataset.mode = v.mode;
+        const daylight = daylightColors(this.bodies.find((b) => b?.name === 'sun')?.altitude);
+        this.host.style.setProperty('--sky-top', daylight.top);
+        this.host.style.setProperty('--sky-low', daylight.low);
         this.stage.style.setProperty('--horizon-y', `${(geo.horizonRow + 0.5) * m.ch}px`);
 
         drawGrid(this.gridSvg, geo, m, { showGrid: this.layers.grid });
@@ -233,8 +244,7 @@ export class SkyView {
             for (const cell of row) {
                 if (SYMBOL_RE.test(cell)) {
                     if (run) { frag.append(run); run = ''; }
-                    const cls = cell === ASCII_ART.SELECTED_OBJECT ? 'g g-selected'
-                        : cell === GRID_SYMBOLS.moon ? 'g g-moon' : 'g';
+                    const cls = CELL_CLASSES[cell] || 'g';
                     frag.append(el('span', { class: cls }, cell));
                 } else {
                     run += cell;

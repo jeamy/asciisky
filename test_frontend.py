@@ -166,13 +166,43 @@ def test_frontend_theme_contrast():
     themes = {}
     for name, body in re.findall(r':root\[data-theme="(\w+)"\][^{]*\{([^}]*)\}', css):
         themes[name] = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", body))
-    assert set(themes) == {"green", "red", "blue", "amber", "blood"}
+    # The same list in the stylesheet, in constants.js and in the page's script for the first paint.
+    constants = (JS / "constants.js").read_text(encoding="utf-8")
+    known = re.findall(r"'(\w+)'", re.search(r"THEMES = \[([^\]]*)\]", constants).group(1))
+    page = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+    assert re.findall(r"'(\w+)'", re.search(r"\[([^\]]*)\]\.indexOf\(s\.theme\)", page).group(1)) == known
+    assert set(themes) == set(known)
+    i18n = (JS / "i18n.js").read_text(encoding="utf-8")
+    components = "".join((ROOT / "static" / "css" / f).read_text(encoding="utf-8") for f in ("components.css", "themes.css"))
+    for name in known:
+        assert i18n.count(f"theme_{name}:") == 2, name
+        assert f'[data-swatch="{name}"]' in components, name
     for name, tokens in themes.items():
         for fg in ("fg", "fg-dim", "fg-muted", "accent"):
             for bg in ("bg", "surface", "surface-2"):
                 assert _contrast(tokens[fg], tokens[bg]) >= 4.5, (name, fg, bg)
         assert _contrast(tokens["fg"], tokens["ui-bg-active"]) >= 4.5, name
         assert _contrast(tokens["on-accent"], tokens["accent"]) >= 4.5, name
+
+
+@needs_node
+def test_twilight_sky_stays_readable():
+    """The sky of the twilight theme, at every altitude of the Sun, against the theme's text."""
+    out = run_node(f"""
+        const {{ daylightColors }} = await import('{(JS / "daylight.js").as_uri()}');
+        const rows = [daylightColors(undefined)];
+        for (let alt = -90; alt <= 90; alt += 0.5) rows.push(daylightColors(alt));
+        console.log(JSON.stringify(rows));
+    """)
+    css = (ROOT / "static" / "css" / "tokens.css").read_text(encoding="utf-8")
+    body = re.search(r':root\[data-theme="twilight"\] \{([^}]*)\}', css).group(1)
+    tokens = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", body))
+    rows = json.loads(out)
+    assert rows[0] == rows[1] and rows[1] != rows[-1]
+    for sky in rows:
+        for colour in sky.values():
+            for fg in ("fg", "fg-dim", "accent"):
+                assert _contrast(tokens[fg], colour) >= 4.5, (fg, sky)
 
 
 def test_small_body_frontend_loaders_share_url_builder():

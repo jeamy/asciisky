@@ -1,5 +1,5 @@
 /* Layer order for all stylesheets of asciisky (loaded first). */
-@layer tokens, base, layout, sky, components;
+@layer tokens, base, layout, sky, components, themes;
 
 /*
  * Colour themes.  Each theme sets the same semantic tokens; components read
@@ -124,6 +124,264 @@
         --curve-rise: #ff9a5c;
         --curve-set: #d0304a;
         --curve-transit: #f2b8b0;
+    }
+
+    :root[data-theme="christmas"] {
+        /* Fir green, gold and a little red. */
+        --accent: #ffd166;
+        --accent-rgb: 255 209 102;
+        --fg: #f4efe2;
+        --fg-dim: #b9d3bd;
+        --fg-muted: #8fb89a;
+        --bg: #04100a;
+        --surface: #081a10;
+        --surface-2: #0d2618;
+        --border: #24593a;
+        --ui-bg: #0f2e1c;
+        --ui-bg-hover: #17452a;
+        --ui-bg-active: #1d5a37;
+        --on-accent: #1f1500;
+        --danger: #ff9a94;
+        --band-astro: rgb(30 90 60 / .45);
+        --band-naut: rgb(60 140 90 / .32);
+        --band-civil: rgb(200 230 200 / .22);
+        --curve-rise: #ffd166;
+        --curve-set: #ff7b72;
+        --curve-transit: #f4efe2;
+        --moon: #fff3c4;
+    }
+
+    :root[data-theme="aurora"] {
+        /* Northern lights: turquoise and violet on night blue. */
+        --accent: #4dffc3;
+        --accent-rgb: 77 255 195;
+        --fg: #d6f5ee;
+        --fg-dim: #93cfc6;
+        --fg-muted: #74b3b0;
+        --bg: #030814;
+        --surface: #07101f;
+        --surface-2: #0c1a2e;
+        --border: #1f4560;
+        --ui-bg: #0d2438;
+        --ui-bg-hover: #133650;
+        --ui-bg-active: #184a66;
+        --on-accent: #00231a;
+        --danger: #ff9db0;
+        --band-astro: rgb(70 50 150 / .45);
+        --band-naut: rgb(30 120 140 / .32);
+        --band-civil: rgb(120 255 210 / .22);
+        --curve-rise: #b69cff;
+        --curve-set: #4dc3ff;
+        --curve-transit: #4dffc3;
+        --moon: #e8f7ff;
+    }
+
+    :root[data-theme="eclipse"] {
+        /* Total solar eclipse: black, white, pale gold. */
+        --accent: #f3e3b3;
+        --accent-rgb: 243 227 179;
+        --fg: #f2f2f0;
+        --fg-dim: #b8b8b4;
+        --fg-muted: #96968f;
+        --bg: #000000;
+        --surface: #0b0b0c;
+        --surface-2: #151517;
+        --border: #3a3a3c;
+        --ui-bg: #1a1a1c;
+        --ui-bg-hover: #2a2a2d;
+        --ui-bg-active: #3b3a36;
+        --on-accent: #1a1608;
+        --danger: #ff9d8a;
+        --band-astro: rgb(70 70 80 / .45);
+        --band-naut: rgb(130 130 140 / .32);
+        --band-civil: rgb(240 230 200 / .22);
+        --curve-rise: #f3e3b3;
+        --curve-set: #b9b9c9;
+        --curve-transit: #ffffff;
+        --moon: #c9c9cf;
+    }
+
+    :root[data-theme="starchart"] {
+        /* Old celestial atlas: ink on parchment, the only light theme. */
+        --accent: #7a2e12;
+        --accent-rgb: 122 46 18;
+        --fg: #2b1d0e;
+        --fg-dim: #57412a;
+        --fg-muted: #664e33;
+        --bg: #efe3c6;
+        --surface: #e8d9b7;
+        --surface-2: #e2d1ab;
+        --border: #b79f72;
+        --ui-bg: #e0cfa8;
+        --ui-bg-hover: #d5c194;
+        --ui-bg-active: #cbb585;
+        --on-accent: #fff8e6;
+        --danger: #9a1c10;
+        --band-astro: rgb(60 60 110 / .45);
+        --band-naut: rgb(120 100 110 / .32);
+        --band-civil: rgb(190 140 80 / .22);
+        --curve-rise: #8a4b00;
+        --curve-set: #234a78;
+        --curve-transit: #57412a;
+        --moon: #234a78;
+        --glow: none;
+        --radius: 2px;
+        color-scheme: light;
+    }
+
+    :root[data-theme="twilight"] {
+        /* The sky follows the Sun's real altitude (js/daylight.js); the panels stay dusk blue. */
+        --accent: #ffe2a6;
+        --accent-rgb: 255 226 166;
+        --fg: #eff4fc;
+        --fg-dim: #dbe6f5;
+        --fg-muted: #a3b6d3;
+        --bg: #080d1c;
+        --surface: #0d1528;
+        --surface-2: #142038;
+        --border: #2c4064;
+        --ui-bg: #16233f;
+        --ui-bg-hover: #203257;
+        --ui-bg-active: #2a4270;
+        --on-accent: #231800;
+        --danger: #ffb0a0;
+        --band-astro: rgb(40 60 130 / .45);
+        --band-naut: rgb(110 80 140 / .32);
+        --band-civil: rgb(240 150 90 / .22);
+        --curve-rise: #ffb36b;
+        --curve-set: #8fb0ff;
+        --curve-transit: #ffe2a6;
+        --moon: #fdf6e0;
+    }
+
+    :root[data-theme="crt"] {
+        /* Phosphor tube: scan lines, afterglow, a faint flicker. */
+        --accent: #5dff8f;
+        --accent-rgb: 93 255 143;
+        --fg: #a8ffc0;
+        --fg-dim: #66d98a;
+        --fg-muted: #52b873;
+        --bg: #020a05;
+        --surface: #04120a;
+        --surface-2: #081c10;
+        --border: #1c5030;
+        --ui-bg: #0a2615;
+        --ui-bg-hover: #10381f;
+        --ui-bg-active: #164b2a;
+        --on-accent: #00210c;
+        --danger: #ffb36b;
+        --band-astro: rgb(0 90 50 / .45);
+        --band-naut: rgb(0 140 80 / .32);
+        --band-civil: rgb(120 230 150 / .22);
+        --curve-rise: #d8ff7a;
+        --curve-set: #4fe0c0;
+        --curve-transit: #a8ffc0;
+        --glow: 0 0 3px rgb(var(--accent-rgb) / .8), 0 0 14px rgb(var(--accent-rgb) / .45);
+        --font-ui: var(--font-mono);
+        --radius: 3px;
+    }
+
+    :root[data-theme="mission"] {
+        /* Control room of the sixties: grey-blue consoles, orange lamps. */
+        --accent: #ff9d42;
+        --accent-rgb: 255 157 66;
+        --fg: #edf1f0;
+        --fg-dim: #b9c6c9;
+        --fg-muted: #9aabb0;
+        --bg: #141c20;
+        --surface: #1c272c;
+        --surface-2: #25333a;
+        --border: #46606b;
+        --ui-bg: #2a3a42;
+        --ui-bg-hover: #364b55;
+        --ui-bg-active: #435d69;
+        --on-accent: #221000;
+        --danger: #ff9f94;
+        --band-astro: rgb(40 80 110 / .45);
+        --band-naut: rgb(80 130 150 / .32);
+        --band-civil: rgb(200 210 200 / .22);
+        --curve-rise: #ffcf5c;
+        --curve-set: #7fc4dd;
+        --curve-transit: #edf1f0;
+        --moon: #edf1f0;
+        --radius: 2px;
+    }
+
+    :root[data-theme="synthwave"] {
+        /* Pink and cyan over a neon grid. */
+        --accent: #ff6ad5;
+        --accent-rgb: 255 106 213;
+        --fg: #f3e6ff;
+        --fg-dim: #7be4f5;
+        --fg-muted: #b18ae0;
+        --bg: #0d0420;
+        --surface: #150a2e;
+        --surface-2: #1f0f40;
+        --border: #4c2a86;
+        --ui-bg: #23114a;
+        --ui-bg-hover: #34196b;
+        --ui-bg-active: #45228a;
+        --on-accent: #2b0020;
+        --danger: #ff9b8f;
+        --band-astro: rgb(60 20 140 / .45);
+        --band-naut: rgb(140 30 150 / .32);
+        --band-civil: rgb(255 120 200 / .22);
+        --curve-rise: #ffd36b;
+        --curve-set: #ff6ad5;
+        --curve-transit: #7be4f5;
+        --moon: #ffd36b;
+        --horizon: #35e6ff;
+    }
+
+    :root[data-theme="halloween"] {
+        /* Orange and violet, the Moon is a pumpkin. */
+        --accent: #ff9426;
+        --accent-rgb: 255 148 38;
+        --fg: #f6e3cf;
+        --fg-dim: #c9a6e6;
+        --fg-muted: #ab86cc;
+        --bg: #0b0512;
+        --surface: #140a1f;
+        --surface-2: #1e102e;
+        --border: #4a2a68;
+        --ui-bg: #251338;
+        --ui-bg-hover: #371d52;
+        --ui-bg-active: #4a286c;
+        --on-accent: #231000;
+        --danger: #ff9d9d;
+        --band-astro: rgb(70 30 110 / .45);
+        --band-naut: rgb(130 60 120 / .32);
+        --band-civil: rgb(255 150 60 / .22);
+        --curve-rise: #ff9426;
+        --curve-set: #b07cff;
+        --curve-transit: #b6e35a;
+        --moon: #ff9426;
+    }
+
+    :root[data-theme="contrast"] {
+        /* Black and white, readable in sunlight; no glow. */
+        --accent: #ffffff;
+        --accent-rgb: 255 255 255;
+        --fg: #ffffff;
+        --fg-dim: #ffffff;
+        --fg-muted: #d6d6d6;
+        --bg: #000000;
+        --surface: #000000;
+        --surface-2: #000000;
+        --border: #ffffff;
+        --ui-bg: #000000;
+        --ui-bg-hover: #2b2b2b;
+        --ui-bg-active: #3a3a3a;
+        --on-accent: #000000;
+        --danger: #ffffff;
+        --band-astro: rgb(255 255 255 / .12);
+        --band-naut: rgb(255 255 255 / .24);
+        --band-civil: rgb(255 255 255 / .38);
+        --curve-rise: #ffffff;
+        --curve-set: #d6d6d6;
+        --curve-transit: #ffffff;
+        --glow: none;
+        --grid-line: rgb(255 255 255 / .45);
     }
 
     :root {
