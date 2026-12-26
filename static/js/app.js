@@ -31,8 +31,6 @@ import { lang } from './skyLayers.js';
 const $ = (id) => document.getElementById(id);
 const SOLAR_DAY_MIN = 24 * 60;
 const MAX_OFFSET_MIN = 525600;
-// Phones in either orientation start with a part of the horizon.
-const phone = () => matchMedia('(max-width: 767px), (max-height: 500px)').matches;
 const narrow = () => matchMedia('(max-width: 767px)').matches;
 
 const state = {
@@ -75,7 +73,7 @@ function applyTheme(theme) {
     const root = document.documentElement;
     root.dataset.theme = theme;
     const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#050805');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#efe3c6');
     view?.scheduleRender(); // the canvas takes its colours from the theme
 }
 
@@ -673,7 +671,7 @@ async function main() {
     view.setView({
         mode: settingsManager.getViewMode(),
         centerAz: settingsManager.getCenterAz(),
-        fov: settingsManager.getFov() ?? (phone() ? 120 : 360),
+        fov: settingsManager.getFov() ?? CONFIG.DEFAULT_FOV,
         rotation: settingsManager.getPlanisphereRotation(),
         zoom: settingsManager.getPlanisphereZoom(),
     });

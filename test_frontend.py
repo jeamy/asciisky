@@ -178,6 +178,12 @@ def test_frontend_theme_contrast():
     page = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
     assert re.findall(r"'(\w+)'", re.search(r"\[([^\]]*)\]\.indexOf\(s\.theme\)", page).group(1)) == known
     assert set(themes) == set(known)
+    default = re.search(r"DEFAULT_THEME = '(\w+)'", constants).group(1)
+    assert default in known
+    for template in ("index.html", "admin.html"):
+        assert f'data-theme="{default}"' in (ROOT / "templates" / template).read_text(encoding="utf-8")
+    assert f'"theme": "{default}"' in (ROOT / "api" / "routes" / "user_settings.py").read_text(encoding="utf-8")
+    assert f'content="{themes[default]["bg"]}"' in page
     i18n = (JS / "i18n.js").read_text(encoding="utf-8")
     components = "".join((ROOT / "static" / "css" / f).read_text(encoding="utf-8") for f in ("components.css", "themes.css"))
     for name in known:

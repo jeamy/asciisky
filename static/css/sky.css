@@ -69,6 +69,7 @@
         text-align: center;
         color: var(--accent);
         font-variant-emoji: text;
+        transform: scale(var(--unzoom, 1));
     }
     .sky-text .g-selected { color: var(--fg); text-shadow: 0 0 8px rgb(var(--accent-rgb) / .9); }
 
@@ -114,7 +115,7 @@
     .grid-line {
         fill: none;
         stroke: var(--grid-line);
-        stroke-width: .6;
+        stroke-width: calc(.6px * var(--unzoom, 1));
         stroke-dasharray: 2 3;
     }
     .horizon-ring {
@@ -127,18 +128,20 @@
 
     .con-label {
         fill: var(--fg-dim);
-        font: 600 11px var(--font-mono);
+        font: 600 calc(11px * var(--unzoom, 1)) var(--font-mono);
         text-anchor: middle;
+        dominant-baseline: middle;
         paint-order: stroke;
         stroke: var(--bg);
-        stroke-width: 3px;
+        stroke-width: calc(3px * var(--unzoom, 1));
     }
     .con-label.below { opacity: .45; }
 
     .sky-labels { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
     .sky-label {
         position: absolute;
-        transform: translate(-50%, -100%);
+        transform: translate(-50%, -100%) scale(var(--unzoom, 1));
+        transform-origin: 50% 100%;
         white-space: nowrap;
         font: 10px var(--font-mono);
         color: var(--fg-dim);

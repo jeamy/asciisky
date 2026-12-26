@@ -130,7 +130,7 @@
     :root[data-theme="starchart"] .sky-text { text-shadow: none; }
     :root[data-theme="starchart"] .sky-text .g-selected { color: var(--danger); text-shadow: none; }
     :root[data-theme="starchart"] :is(.sky-label, .con-label, .app-name) { font-family: Georgia, "Times New Roman", "DejaVu Serif", serif; font-style: italic; }
-    :root[data-theme="starchart"] .con-label { font-size: 13px; }
+    :root[data-theme="starchart"] .con-label { font-size: calc(13px * var(--unzoom, 1)); }
 
     /* ----- Twilight: colours of the sky from the Sun's altitude ----- */
     :root[data-theme="twilight"] .sky-viewport {

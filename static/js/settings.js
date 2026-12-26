@@ -1,6 +1,6 @@
 // Settings of asciisky: kept in localStorage, synchronised with the session
 // location and, for signed-in users, with the user settings on the server.
-import { API_ENDPOINTS, CONFIG, DEFAULT_LOCATION, LAYERS, THEMES } from './constants.js';
+import { API_ENDPOINTS, CONFIG, DEFAULT_LOCATION, DEFAULT_THEME, LAYERS, THEMES } from './constants.js';
 
 const STORAGE_KEY = 'asciisky_settings';
 const MAX_SIM_OFFSET_MIN = 525600; // one year
@@ -96,7 +96,7 @@ export class SettingsManager {
         this.saveSettings();
     }
 
-    /** Stored field of view, or null for the default of the screen size. */
+    /** Stored field of view, or null for the default. */
     getFov() {
         const v = this.settings.display?.fovDeg;
         return v >= CONFIG.FOV_LEVELS.at(-1) && v <= 360 ? v : null;
@@ -139,7 +139,7 @@ export class SettingsManager {
 
     // --- theme and language ---
     getTheme() {
-        return THEMES.includes(this.settings?.theme) ? this.settings.theme : 'green';
+        return THEMES.includes(this.settings?.theme) ? this.settings.theme : DEFAULT_THEME;
     }
 
     setTheme(theme) {

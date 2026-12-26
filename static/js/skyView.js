@@ -5,7 +5,7 @@ import { CONFIG, ASCII_ART, GRID_SYMBOLS } from './constants.js';
 import { SkyGeometry, buildSkyGrid } from './skyGrid.js';
 import { daylightColors } from './daylight.js';
 import { drawGrid, drawFigureLabels } from './overlays.js';
-import { DSO_GLYPHS, LEGEND, SkyLayers } from './skyLayers.js';
+import { DSO_GLYPHS, LEGEND, SkyLayers, unzoom } from './skyLayers.js';
 import { SkyTransform } from './astro.js';
 import { t } from './i18n.js';
 import { el, svgEl } from './ui/dom.js';
@@ -295,6 +295,7 @@ export class SkyView {
         this.stage.style.height = `${m.height}px`;
         this.stage.style.transform = v.mode === 'planisphere' && v.zoom !== 1
             ? `translate(${v.panX}px, ${v.panY}px) scale(${v.zoom})` : '';
+        this.stage.style.setProperty('--unzoom', unzoom(v).toFixed(4));
         this.host.dataset.mode = v.mode;
         const daylight = daylightColors(this.bodies.find((b) => b?.name === 'sun')?.altitude);
         this.host.style.setProperty('--sky-top', daylight.top);

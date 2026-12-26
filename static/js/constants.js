@@ -81,6 +81,7 @@ export const CONFIG = {
     PLANISPHERE_ROTATION: 180, // 180 = south up
     // Fields of view of the horizon view (degrees of azimuth).
     FOV_LEVELS: [360, 180, 120, 90, 60, 40],
+    DEFAULT_FOV: 180,
     PLANISPHERE_ZOOM_LEVELS: [1, 1.5, 2, 3, 4],
     // Glyph size limits in px; a narrower field of view keeps glyphs readable.
     MIN_FONT_PX: 11,
@@ -105,7 +106,7 @@ export const LAYERS = [
     ['starNames', 'showStarNames', true],
     ['constellations', 'showConstellations', false],
     ['milkyway', 'showMilkyWay', true],
-    ['messier', 'showMessier', false],
+    ['messier', 'showMessier', true],
     ['deepsky', 'showDeepSky', false],
     ['guides', 'showGuides', false],
     ['radiants', 'showRadiants', true],
@@ -116,6 +117,7 @@ export const THEMES = [
     'green', 'red', 'blue', 'amber', 'blood', 'christmas', 'aurora', 'eclipse',
     'starchart', 'twilight', 'crt', 'mission', 'synthwave', 'halloween', 'contrast',
 ];
+export const DEFAULT_THEME = 'starchart'; // also data-theme in templates/
 
 // Debug logging: off unless ?debug=1 or localStorage asciisky_debug=1 (O11).
 export const DEBUG = (() => {

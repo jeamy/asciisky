@@ -55,9 +55,9 @@ def _default_user_settings() -> dict[str, Any]:
             "offsetMinutes": 0,
         },
         "filters": copy.deepcopy(base_filters),
-        "theme": "green",
+        "theme": "starchart",
         "language": "de",
-        "options": {"showConstellations": False},
+        "options": {},
     }
 
 

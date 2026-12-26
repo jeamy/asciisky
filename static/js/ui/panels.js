@@ -162,23 +162,46 @@ export class DetailPanel {
         this.closeBtn = el('button', { type: 'button', class: 'icon-btn', onclick: () => opts.onClose() }, '×');
         this.titleEl = el('h2', { class: 'panel-title', id: 'detail-title' });
         this.body = el('div', { class: 'panel-body' });
-        const head = el('header', { class: 'panel-head' }, el('span', { class: 'sheet-grip', 'aria-hidden': 'true' }), this.titleEl, this.closeBtn);
+        // Its click bubbles to the title bar below.
+        this.grip = el('button', { type: 'button', class: 'sheet-grip', 'aria-controls': root.id });
+        const head = el('header', { class: 'panel-head' }, this.grip, this.titleEl, this.closeBtn);
         root.replaceChildren(head, this.body);
         root.setAttribute('aria-labelledby', 'detail-title');
-        let full = 0;
-        head.addEventListener('pointerdown', () => { full = root.getBoundingClientRect().height; });
-        dragSheet(head, root, { onEnd: (height, speed) => { if (speed > 0.5 || height < full * 0.6) opts.onClose(); } });
+        // Phones: a tap opens the sheet fully and back; dragging also closes it.
+        head.addEventListener('click', (e) => {
+            if (!this.closeBtn.contains(e.target) && matchMedia('(max-width: 767px)').matches) this.setSheet(root.dataset.sheet === 'full' ? 'half' : 'full');
+        });
+        let before = 0;
+        head.addEventListener('pointerdown', () => { before = root.getBoundingClientRect().height; });
+        dragSheet(head, root, { onEnd: (height, speed) => this._snap(height, speed, before) });
         this.hide();
+    }
+
+    setSheet(state) {
+        this.root.dataset.sheet = state;
+        this.grip.setAttribute('aria-expanded', String(state === 'full'));
+    }
+
+    /** After a drag: up to the top, back to half, or away. */
+    _snap(height, speed, before) {
+        const share = height / window.innerHeight;
+        const full = this.root.dataset.sheet === 'full';
+        if (speed < -0.5) this.setSheet('full');
+        else if (full ? share < 0.25 : speed > 0.5 || height < before * 0.6) this.opts.onClose();
+        else if (speed > 0.5) this.setSheet('half');
+        else this.setSheet(share > 0.62 ? 'full' : 'half');
     }
 
     hide() {
         this.root.hidden = true;
+        this.setSheet('half');
         document.body.classList.remove('has-detail');
     }
 
     _show() {
         this.closeBtn.setAttribute('aria-label', t('close_label'));
         this.closeBtn.title = t('close_label');
+        this.grip.setAttribute('aria-label', t('toggle_details'));
         this.root.hidden = false;
         document.body.classList.add('has-detail');
     }

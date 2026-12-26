@@ -47,5 +47,5 @@ export function drawGrid(svg, geo, m, { showGrid = true } = {}) {
 /** Names of the constellations; their lines are on the canvas (skyLayers.js). */
 export function drawFigureLabels(svg, m, labels) {
     sizeSvg(svg, m);
-    svg.replaceChildren(...labels.map((l) => svgEl('text', { x: l.x, y: l.y + 4, class: `con-label${l.below ? ' below' : ''}` }, l.text)));
+    svg.replaceChildren(...labels.map((l) => svgEl('text', { x: l.x, y: l.y, class: `con-label${l.below ? ' below' : ''}` }, l.text)));
 }

@@ -204,7 +204,9 @@
         /* Details leave the upper half to the sky. */
         .detail-panel { max-height: 46dvh; z-index: 19; }
         .detail-panel .panel-head { position: relative; padding-top: 16px; }
-        .detail-panel .sheet-grip { position: absolute; inset: 0 0 auto; pointer-events: none; }
+        .detail-panel .sheet-grip { position: absolute; inset: 0 0 auto; }
+        .detail-panel[data-sheet="full"] { height: calc(100dvh - var(--bar-h)); max-height: none; }
+        .detail-panel.is-dragged { max-height: none; }
     }
 
     /* Phone in landscape: the sheet becomes a narrow column on the right. */
@@ -279,6 +281,8 @@
         .is-immersive #layers-btn span, .is-immersive .zoom-controls #zoom-in, .is-immersive .zoom-controls #zoom-out { display: none; }
         .is-immersive #time-now { min-width: var(--tap); }
         .is-immersive .detail-panel { top: auto; bottom: 190px; right: 10px; max-height: 36dvh; }
+        .is-immersive .detail-panel[data-sheet="full"] { z-index: 14; bottom: max(10px, env(safe-area-inset-bottom)); height: auto; max-height: calc(100dvh - 74px); }
+        .is-immersive .detail-panel.is-dragged { max-height: none; }
     }
     @media (max-height: 500px) {
         .time-panel { padding-block: 2px 6px; }

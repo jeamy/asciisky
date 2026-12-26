@@ -37,6 +37,9 @@ export function limitsFor(view) {
     return LIMITS.find((l) => fov >= l.fov);
 }
 
+/** Factor that keeps the size of signs and names while the planisphere is zoomed. */
+export const unzoom = (view) => (view.mode === 'planisphere' ? 1 / view.zoom : 1);
+
 const pole = (sign) => ({ ra: 0, dec: 90 * sign });
 const circle = (point) => Array.from({ length: 121 }, (_, i) => {
     const p = point(i * 3);
@@ -76,6 +79,11 @@ export class SkyLayers {
         this.boxes = [...(s.reserved || [])]; // [left, top, right, bottom] taken by labels
         this.placed = [];
         this.limits = limitsFor(view);
+        // CSS magnifies the zoomed planisphere: draw signs, names and lines
+        // smaller by that much, so only the distances grow.
+        this.k = unzoom(view);
+        // The planisphere shows the whole sky in a small circle: finer stars.
+        this.starSize = view.mode === 'planisphere' ? 0.62 + 0.08 * (view.zoom - 1) : 1;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         if (!s.sky || !s.catalog) return { placed: [], figureLabels: [] };
@@ -106,7 +114,7 @@ export class SkyLayers {
 
     _glyph(char, x, y, px, color, alpha) {
         const { ctx } = this;
-        ctx.font = `${px}px ${this.mono}`;
+        ctx.font = `${px * this.k}px ${this.mono}`;
         ctx.fillStyle = color;
         ctx.globalAlpha = alpha;
         ctx.fillText(char, x, y);
@@ -114,17 +122,18 @@ export class SkyLayers {
 
     /** A label beside a point unless it would cover another one. */
     _label(text, x, y, { color = this.colors.dim, alpha = 0.9, force = false, px = 10 } = {}) {
-        const { ctx } = this;
+        const { ctx, k } = this;
+        px *= k;
         ctx.font = `${px}px ${this.mono}`;
         const w = ctx.measureText(text).width;
-        let left = x + 6;
-        if (left + w > this.s.m.width) left = x - 6 - w;
+        let left = x + 6 * k;
+        if (left + w > this.s.m.width) left = x - 6 * k - w;
         const box = [left - 2, y - px * 0.7, left + w + 2, y + px * 0.7];
         if (!force && this.boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return false;
         this.boxes.push(box);
         ctx.textAlign = 'left';
         ctx.globalAlpha = alpha;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 3 * k;
         ctx.lineJoin = 'round';
         ctx.strokeStyle = this.colors.bg;
         ctx.strokeText(text, left, y);
@@ -200,14 +209,14 @@ export class SkyLayers {
             const points = guides[key].map((v) => this._project(v));
             ctx.globalAlpha = 0.6;
             ctx.strokeStyle = this.colors.accent;
-            ctx.lineWidth = 1;
-            ctx.setLineDash(dash);
+            ctx.lineWidth = this.k;
+            ctx.setLineDash(dash.map((d) => d * this.k));
             this._polyline(points);
             ctx.setLineDash([]);
             const shown = points.filter((p) => p.inside && p.altitude > 5);
             if (shown.length) {
                 const at = shown[Math.floor(shown.length / 3)];
-                this._label(t(key), at.x, at.y - 8, { color: this.colors.accent });
+                this._label(t(key), at.x, at.y - 8 * this.k, { color: this.colors.accent });
             }
         }
         for (const [key, v] of guides.poles) {
@@ -239,8 +248,8 @@ export class SkyLayers {
                 if (!p || !q) continue;
                 const below = p.altitude < 0 || q.altitude < 0;
                 ctx.globalAlpha = below ? 0.25 : 0.7;
-                ctx.lineWidth = 1;
-                ctx.setLineDash(below ? [3, 3] : []);
+                ctx.lineWidth = this.k;
+                ctx.setLineDash(below ? [3 * this.k, 3 * this.k] : []);
                 if (geo.mode === 'horizon' && geo.fovDeg >= 360 && Math.abs(q.x - p.x) > span / 2) {
                     // Across the seam: once leaving each edge.
                     const shift = q.x > p.x ? -span : span;
@@ -258,7 +267,7 @@ export class SkyLayers {
                 for (const p of shown) {
                     ctx.globalAlpha = p.altitude < 0 ? 0.4 : 1;
                     ctx.beginPath();
-                    ctx.arc(p.x, p.y, 1.6, 0, 2 * Math.PI);
+                    ctx.arc(p.x, p.y, 1.6 * this.k * (this.starSize < 1 ? 0.8 : 1), 0, 2 * Math.PI);
                     ctx.fill();
                 }
             }
@@ -271,10 +280,10 @@ export class SkyLayers {
             if (x > m.width) x -= span;
             const y = shown.reduce((sum, p) => sum + p.y, 0) / shown.length;
             const text = figure[lang()];
-            const half = text.length * 3.4 + 2;
+            const half = (text.length * 3.4 + 2) * this.k;
             // Keep names whole at the edges.
             x = Math.max(half, Math.min(m.width - half, x));
-            const box = [x - half, y - 8, x + half, y + 8];
+            const box = [x - half, y - 8 * this.k, x + half, y + 8 * this.k];
             if (this.boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
             this.boxes.push(box);
             labels.push({ x, y, text, below: shown.every((p) => p.altitude < 0) });
@@ -300,7 +309,7 @@ export class SkyLayers {
             this._glyph(DSO_GLYPHS[o.type] || '%', p.x, p.y, Math.max(10, font * 0.85), this.colors.accent, alpha);
             this.placed.push({ kind: 'dso', obj: o, row: p.row, col: p.col });
             if (p.altitude > 0 && (o.mag ?? 9) <= this.limits.dso) {
-                this._label(this.limits.fov <= 90 && o[lang()] ? dsoTitle(o) : o.id, p.x, p.y - 5);
+                this._label(this.limits.fov <= 90 && o[lang()] ? dsoTitle(o) : o.id, p.x, p.y - 5 * this.k);
             }
         }
     }
@@ -316,7 +325,7 @@ export class SkyLayers {
             const below = p.altitude < 0 ? 0.3 : 1;
             const [char, size] = mag < 1.5 ? ['✦', 1.15 - 0.12 * Math.max(-1, mag)] : mag < 3 ? ['•', 1.05 - 0.13 * mag] : ['·', 1.15];
             const alpha = Math.max(0.35, Math.min(1, 1.15 - 0.6 * (mag / (limit + 0.5))));
-            this._glyph(char, p.x, p.y, Math.max(8, font * size), this.colors.fg, alpha * below);
+            this._glyph(char, p.x, p.y, Math.max(8, font * size) * this.starSize, this.colors.fg, alpha * below);
             if (star.name || mag < 4.5) this.placed.push({ kind: 'star', obj: star, row: p.row, col: p.col });
             if (layers.starNames && p.altitude > 0 && mag <= nameLimit && (star.name || (star.designation && this.limits.fov <= 60))) {
                 this._label(starTitle(star), p.x, p.y);
@@ -342,8 +351,8 @@ export class SkyLayers {
         ctx.strokeStyle = this.colors.accent;
         for (const lit of [true, false]) {
             ctx.globalAlpha = lit ? 0.95 : 0.4;
-            ctx.lineWidth = lit ? 2 : 1;
-            ctx.setLineDash(lit ? [] : [3, 4]);
+            ctx.lineWidth = (lit ? 2 : 1) * this.k;
+            ctx.setLineDash(lit ? [] : [3 * this.k, 4 * this.k]);
             for (let i = 1; i < points.length; i++) {
                 if ((points[i].lit && points[i - 1].lit) === lit) this._polyline([points[i - 1], points[i]]);
             }
@@ -362,7 +371,7 @@ export class SkyLayers {
             if (b.inside && Math.abs(b.x - a.x) < 200) {
                 const [x, y] = [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f];
                 this._glyph('◆', x, y, 15, this.colors.fg, 1);
-                this._label(track.name, x, y + 12, { color: this.colors.fg, force: true });
+                this._label(track.name, x, y + 12 * this.k, { color: this.colors.fg, force: true });
             }
         }
     }
@@ -375,10 +384,10 @@ export class SkyLayers {
         const { ctx } = this;
         ctx.globalAlpha = 1;
         ctx.strokeStyle = this.colors.accent;
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.5 * this.k;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 10, 0, 2 * Math.PI);
+        ctx.arc(p.x, p.y, 10 * this.k, 0, 2 * Math.PI);
         ctx.stroke();
-        this._label(marked.label, p.x + 7, p.y - 10, { color: this.colors.fg, alpha: 1, force: true, px: 12 });
+        this._label(marked.label, p.x + 7 * this.k, p.y - 10 * this.k, { color: this.colors.fg, alpha: 1, force: true, px: 12 });
     }
 }
