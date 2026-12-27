@@ -137,6 +137,17 @@ export class SettingsManager {
         this.saveSettings();
     }
 
+    /** Object list on wide screens: { width (px) or undefined, open }. */
+    getList() {
+        const { listWidth, listOpen } = this.settings.display || {};
+        return { width: Number.isFinite(listWidth) ? listWidth : undefined, open: listOpen !== false };
+    }
+
+    setList({ width, open }) {
+        Object.assign(this._display(), { listWidth: width, listOpen: open });
+        this.saveSettings();
+    }
+
     // --- theme and language ---
     getTheme() {
         return THEMES.includes(this.settings?.theme) ? this.settings.theme : DEFAULT_THEME;

@@ -76,6 +76,7 @@ export function openHelp() {
             ['C', 'calendar'],
             ['L', 'layers'],
             ['F', 'fullscreen'],
+            ['B', 'help_key_list'],
             ['␣', 'timelapse_start'],
             ['Esc', 'help_key_escape'],
         ])),

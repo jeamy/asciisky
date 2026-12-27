@@ -54,11 +54,53 @@
     .layout {
         flex: 1;
         min-height: 0;
+        position: relative;
+        --list-now: var(--list-w, 260px);
         display: grid;
-        grid-template-columns: minmax(220px, 260px) minmax(0, 1fr) minmax(240px, 280px);
+        grid-template-columns: var(--list-now) minmax(0, 1fr) minmax(240px, 280px);
         grid-template-areas: "list sky detail";
     }
-    body:not(.has-detail) .layout { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr) 0; }
+    body:not(.has-detail) .layout { grid-template-columns: var(--list-now) minmax(0, 1fr) 0; }
+    .list-folded .layout { --list-now: 0px; }
+
+    /* The edge of the list (features/sidebar.js): a grip for the width and a tab to fold. */
+    .list-edge {
+        position: absolute;
+        z-index: 14;
+        top: 0;
+        bottom: 0;
+        left: calc(var(--list-now) - 4px);
+        width: 9px;
+        cursor: col-resize;
+        touch-action: none;
+    }
+    .list-edge::after { content: ""; position: absolute; inset: 0 3px; border-radius: 2px; transition: background-color .15s ease; }
+    .list-edge:hover::after, .is-resizing .list-edge::after, .list-edge:focus-visible::after { background: var(--accent); }
+    .list-edge:focus-visible { box-shadow: none; }
+    .list-tab {
+        position: absolute;
+        z-index: 15;
+        left: var(--list-now);
+        top: 50%;
+        width: 18px;
+        height: 56px;
+        padding: 0;
+        transform: translateY(-50%);
+        border: 1px solid var(--border);
+        border-left: 0;
+        border-radius: 0 8px 8px 0;
+        background: var(--surface);
+        color: var(--fg-dim);
+        line-height: 1;
+    }
+    .list-tab::before { content: ""; position: absolute; inset: -6px -8px -6px 0; } /* easier to hit */
+    .list-tab:hover { background: var(--ui-bg-hover); color: var(--fg); }
+    .is-resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
+    .is-immersive .list-edge, .is-immersive .list-tab { display: none; }
+    @media (min-width: 768px) {
+        .list-panel { min-width: 0; overflow: hidden; }
+        .list-folded .list-panel { visibility: hidden; border-right: 0; }
+    }
 
     .list-panel { grid-area: list; border-right: 1px solid var(--border); }
     .detail-panel { grid-area: detail; border-left: 1px solid var(--border); }
@@ -95,7 +137,7 @@
     /* Tablet: two columns, details as an overlay on the right. */
     @media (max-width: 1023px) {
         .layout,
-        body:not(.has-detail) .layout { grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); grid-template-areas: "list sky"; }
+        body:not(.has-detail) .layout { grid-template-columns: var(--list-now) minmax(0, 1fr); grid-template-areas: "list sky"; }
         .detail-panel {
             position: fixed;
             right: 8px;
@@ -112,6 +154,7 @@
     /* Phone: one column, time bar at the bottom, list as a bottom sheet. */
     @media (max-width: 767px) {
         :root { --bar-h: 48px; }
+        .list-edge, .list-tab { display: none; }
         .app-bar { gap: 6px; }
         .app-name { display: none; }
         .app-actions { margin-left: auto; }
@@ -214,6 +257,8 @@
     /* Phone in landscape: the sheet becomes a narrow column on the right. */
     @media (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) {
         :root { --bar-h: 46px; }
+        .list-edge, .list-tab { display: none; }
+        .list-folded .list-panel { visibility: visible; }
         .app-bar { padding-block: 2px; }
         .app-name { display: none; }
         .location-name { max-width: 16ch; }

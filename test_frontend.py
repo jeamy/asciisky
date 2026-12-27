@@ -261,3 +261,12 @@ def test_pages_allow_zoom_and_set_theme_colour():
 def test_debug_logging_is_off_by_default():
     source = (JS / "constants.js").read_text(encoding="utf-8")
     assert "return false;\n})();" in source
+
+
+@needs_node
+def test_list_width_stays_within_its_limits():
+    out = run_node(f"""
+        const {{ clampWidth }} = await import('{(JS / "features" / "sidebar.js").as_uri()}');
+        console.log(JSON.stringify([clampWidth(undefined, 1400), clampWidth(50, 1400), clampWidth(900, 1400), clampWidth(500, 800), clampWidth(300.4, 1400)]));
+    """)
+    assert json.loads(out) == [260, 180, 520, 400, 300]

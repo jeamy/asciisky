@@ -24,6 +24,7 @@ import { NightDialog } from './features/nightDialog.js';
 import { EventsDialog } from './features/eventsDialog.js';
 import { SatellitesDialog, passTrack } from './features/satellitesDialog.js';
 import { newVersionAvailable } from './features/version.js';
+import { Sidebar } from './features/sidebar.js';
 import { Timelapse } from './features/timelapse.js';
 import { Immersive } from './features/immersive.js';
 import { LiveCompass, compassAvailable } from './features/compass.js';
@@ -63,6 +64,7 @@ let satellitesDialog;
 let timelapse;
 let compass;
 let immersive;
+let sidebar;
 let updateTimer = null;
 let tickTimer = null;
 let updateDebounce = null;
@@ -92,6 +94,7 @@ function applyLanguage() {
     updatePlayButton();
     onImmersive(immersive.active);
     immersive.render();
+    sidebar.render();
     refreshDetail();
     updateCounts();
     updateAuthButton();
@@ -664,6 +667,7 @@ function onKey(e) {
         '{': () => shiftTime(-SOLAR_DAY_MIN),
         '}': () => shiftTime(SOLAR_DAY_MIN),
         f: () => immersive.toggle(),
+        b: () => { if (!narrow() && !immersive.active) sidebar.toggle(); },
         Escape: () => { if (state.selected) clearSelection(); else if (immersive.active) immersive.leave(); },
     };
     const action = actions[e.key] || actions[e.key.toLowerCase?.()];
@@ -741,6 +745,10 @@ async function main() {
         onMove: ({ altitude, azimuth }) => view.setView({ centerAz: azimuth, centerAlt: altitude }), onStop: onCompassStop,
     });
 
+    sidebar = new Sidebar({
+        layout: document.querySelector('.layout'), panel: $('list-panel'), ...settingsManager.getList(),
+        onChange: (s) => settingsManager.setList(s),
+    });
     immersive = new Immersive({
         timeBar: $('time-bar'),
         onScrub, onScrubEnd,
