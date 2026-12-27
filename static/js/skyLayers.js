@@ -75,6 +75,8 @@ export class SkyLayers {
             fg: token('--fg'), dim: token('--fg-dim'), accent: token('--accent'), bg: token('--bg'), line: token('--overlay-constellation'),
         };
         this.mono = css.fontFamily;
+        this.labelPx = parseFloat(token('--text-map')) || 10;
+        this.figurePx = parseFloat(token('--text-figure')) || 11;
         this.s = s;
         this.boxes = [...(s.reserved || [])]; // [left, top, right, bottom] taken by labels
         this.placed = [];
@@ -121,7 +123,7 @@ export class SkyLayers {
     }
 
     /** A label beside a point unless it would cover another one. */
-    _label(text, x, y, { color = this.colors.dim, alpha = 0.9, force = false, px = 10 } = {}) {
+    _label(text, x, y, { color = this.colors.dim, alpha = 0.9, force = false, px = this.labelPx } = {}) {
         const { ctx, k } = this;
         px *= k;
         ctx.font = `${px}px ${this.mono}`;
@@ -280,7 +282,7 @@ export class SkyLayers {
             if (x > m.width) x -= span;
             const y = shown.reduce((sum, p) => sum + p.y, 0) / shown.length;
             const text = figure[lang()];
-            const half = (text.length * 3.4 + 2) * this.k;
+            const half = (text.length * 0.31 * this.figurePx + 2) * this.k;
             // Keep names whole at the edges.
             x = Math.max(half, Math.min(m.width - half, x));
             const box = [x - half, y - 8 * this.k, x + half, y + 8 * this.k];

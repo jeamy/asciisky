@@ -2,6 +2,8 @@
     *, *::before, *::after { box-sizing: border-box; }
 
     html, body { height: 100%; }
+    /* No zoom by double tap; two fingers still enlarge the page for those who need it. */
+    html, body, dialog { touch-action: manipulation; }
 
     body {
         margin: 0;

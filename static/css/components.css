@@ -230,7 +230,7 @@
     .switch:checked::before { transform: translateX(18px); background: var(--on-accent); }
 
     /* the night: clouds, curve, Jupiter's moons */
-    .cloud-chart { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(24px, 1fr); gap: 3px; margin: 8px 0; padding: 0 0 4px; overflow-x: auto; font: 11px var(--font-mono); text-align: center; }
+    .cloud-chart { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(24px, 1fr); gap: 3px; margin: 8px 0; padding: 0 0 4px; overflow-x: auto; font: var(--text-scale) var(--font-mono); text-align: center; }
     .cloud-chart li { display: grid; gap: 2px; }
     .cloud-value { color: var(--fg-dim); }
     .cloud-bar { display: flex; align-items: flex-end; height: 44px; background: var(--bg); border: 1px solid var(--border); }
@@ -244,8 +244,8 @@
     .curve-now { stroke: var(--fg); stroke-dasharray: 3 2; }
     .curve-text { fill: var(--fg-dim); font-size: 9px; }
     .detail-best { margin: 0 8px 8px; width: calc(100% - 16px); }
-    .moons { margin: 8px; }
-    .moons pre { margin: 0 0 4px; padding: 6px 0; overflow: hidden; text-align: center; font: 9px/1.8 var(--font-mono); color: var(--accent); background: var(--bg); border: 1px solid var(--border); }
+    .moons { margin: 8px; container-type: inline-size; }
+    .moons pre { margin: 0 0 4px; padding: 6px 0; overflow: hidden; text-align: center; font: 9px/1.8 var(--font-mono); font-size: clamp(9px, 3.6cqw, 12px); /* 45 characters fill the width */ color: var(--accent); background: var(--bg); border: 1px solid var(--border); }
     .moons figcaption { color: var(--fg-dim); font-size: .8rem; }
 
     /* the time panel of the full screen */
@@ -263,7 +263,7 @@
     .time-slider::-webkit-slider-thumb { appearance: none; width: 12px; height: 32px; border: 2px solid var(--bg); border-radius: 6px; background: var(--accent); }
     .time-slider::-moz-range-track { background: none; }
     .time-slider::-moz-range-thumb { width: 10px; height: 28px; border: 2px solid var(--bg); border-radius: 6px; background: var(--accent); }
-    .time-scale { display: flex; justify-content: space-between; color: var(--fg-dim); font: 11px var(--font-mono); }
+    .time-scale { display: flex; justify-content: space-between; color: var(--fg-dim); font: var(--text-scale) var(--font-mono); }
     @media (max-height: 500px) { .time-scale { display: none; } }
     .time-panel-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; margin-top: 6px; }
     .time-panel-row .time-bar { margin: 0; }
@@ -331,7 +331,7 @@
     }
     .sunpath-dock dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 84px), 1fr)); gap: 4px 12px; margin: 0; }
     .sunpath-dock .wide { grid-column: 1 / -1; }
-    .sunpath-dock dt { color: var(--fg-dim); font-size: 11px; }
+    .sunpath-dock dt { color: var(--fg-dim); font-size: var(--text-scale); }
     .sunpath-dock dd { margin: 0; }
     .sunpath-hint { margin: 0; color: var(--fg-dim); }
 

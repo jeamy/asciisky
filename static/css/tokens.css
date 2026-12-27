@@ -395,6 +395,10 @@
         --gap: 12px;
         --bar-h: 52px;
         --tap: 40px;
+        /* The smallest texts: names on the map, scales.  Never below 12px on touch screens. */
+        --text-map: 10px;
+        --text-figure: 11px;
+        --text-scale: 11px;
         --sheet-peek: 56px;
         /* The time slider: day, twilight, night. */
         --time-day: rgb(var(--accent-rgb) / .55);
@@ -408,7 +412,7 @@
     }
 
     @media (pointer: coarse) {
-        :root { --tap: 44px; }
+        :root { --tap: 44px; --text-map: 12px; --text-figure: 12px; --text-scale: 12px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
